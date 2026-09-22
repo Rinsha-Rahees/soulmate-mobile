@@ -1,0 +1,271 @@
+// DiscoverScreen — Home tab. Header (logo + Stack/Feed segmented toggle +
+// filter icon) then either the swipe stack (SwipeCard + SwipeActionBar) or
+// the scroll Feed, wired to useDiscoveryQueue + useCreateSwipe, with the
+// ComplimentSheet and MatchCelebration overlays. Matches SoulMate.dc.html's
+// `isDiscover` / `isStack` / `isFeed` screen exactly.
+import React, { useCallback, useMemo, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import Svg, { Rect, Path, Line } from 'react-native-svg';
+import { colors, radius } from '@/theme';
+import { useAuthStore } from '@/store/authStore';
+import { useUIStore } from '@/store/uiStore';
+import { useDiscoveryQueue } from '@/hooks/useDiscoveryQueue';
+import { useCreateSwipe } from '@/hooks/useSwipes';
+import { SwipeCard } from '@/components/discovery/SwipeCard';
+import { SwipeActionBar } from '@/components/discovery/SwipeActionBar';
+import { FeedView } from '@/components/discovery/FeedView';
+import { ComplimentSheet } from '@/components/discovery/ComplimentSheet';
+import { MatchCelebration } from '@/components/discovery/MatchCelebration';
+import { FilterSheet } from '@/components/discovery/FilterSheet';
+import { useFilterStore, hasActiveFilters } from '@/store/filterStore';
+import { UserProfile, ComplimentHighlightType } from '@/types';
+
+type ViewMode = 'stack' | 'feed';
+
+export const DiscoverScreen: React.FC = () => {
+  const navigation = useNavigation<any>();
+  const currentUserId = useAuthStore((s) => s.session?.user?.id);
+  const [viewMode, setViewMode] = useState<ViewMode>('stack');
+  const [index, setIndex] = useState(0);
+  const [matchedConversationId, setMatchedConversationId] = useState<string | null>(null);
+  const [matchedMatchId, setMatchedMatchId] = useState<string | null>(null);
+
+  const { queue, isLoading } = useDiscoveryQueue(currentUserId);
+  const { mutate: createSwipe } = useCreateSwipe();
+
+  const isComplimentSheetOpen = useUIStore((s) => s.isComplimentSheetOpen);
+  const openComplimentSheet = useUIStore((s) => s.openComplimentSheet);
+  const closeComplimentSheet = useUIStore((s) => s.closeComplimentSheet);
+  const matchCelebrationFor = useUIStore((s) => s.matchCelebrationFor);
+  const showMatchCelebration = useUIStore((s) => s.showMatchCelebration);
+  const dismissMatchCelebration = useUIStore((s) => s.dismissMatchCelebration);
+  const isFilterSheetOpen = useUIStore((s) => s.isFilterSheetOpen);
+  const closeFilterSheet = useUIStore((s) => s.closeFilterSheet);
+  const activeFilters = useFilterStore((s) => hasActiveFilters(s.filters));
+
+  const current: UserProfile | undefined = queue[index];
+  const matchedProfile = useMemo(
+    () => (matchCelebrationFor ? queue.find((p) => p.id === matchCelebrationFor) || current : undefined),
+    [matchCelebrationFor, queue, current]
+  );
+
+  const advance = useCallback(() => {
+    setIndex((i) => i + 1);
+  }, []);
+
+  const swipe = useCallback(
+    (profile: UserProfile, action: 'like' | 'pass', compliment?: { note: string; type: ComplimentHighlightType; ref: string }) => {
+      if (!currentUserId) {
+        advance();
+        return;
+      }
+      createSwipe(
+        {
+          swiperId: currentUserId,
+          swipedId: profile.id,
+          action,
+          complimentNote: compliment?.note,
+          complimentHighlightType: compliment?.type,
+          complimentHighlightRef: compliment?.ref,
+        },
+        {
+          onSuccess: (result) => {
+            if (result.matched) {
+              setMatchedConversationId(result.conversationId);
+              setMatchedMatchId(result.matchId);
+              showMatchCelebration(profile.id);
+            } else {
+              advance();
+            }
+          },
+          onError: () => advance(),
+        }
+      );
+    },
+    [currentUserId, createSwipe, advance, showMatchCelebration]
+  );
+
+  const handlePass = useCallback(() => {
+    if (!current) return;
+    swipe(current, 'pass');
+  }, [current, swipe]);
+
+  const handleLike = useCallback(() => {
+    if (!current) return;
+    swipe(current, 'like');
+  }, [current, swipe]);
+
+  const handleComplimentSend = useCallback(
+    (note: string, highlightType: ComplimentHighlightType, highlightRef: string) => {
+      if (!current) return;
+      closeComplimentSheet();
+      swipe(current, 'like', { note, type: highlightType, ref: highlightRef });
+    },
+    [current, closeComplimentSheet, swipe]
+  );
+
+  const handleSeeFullProfile = useCallback(
+    (profile: UserProfile) => {
+      navigation.navigate('ProfileDetail', { profile });
+    },
+    [navigation]
+  );
+
+  const handleSendMessage = useCallback(() => {
+    const target = matchedProfile;
+    const conversationId = matchedConversationId;
+    const matchId = matchedMatchId;
+    dismissMatchCelebration();
+    advance();
+    if (!target || !conversationId) return;
+    navigation.navigate('MatchesTab', {
+      screen: 'Chat',
+      params: {
+        conversationId,
+        matchId,
+        otherUserId: target.id,
+        otherName: target.name,
+        otherPhotoUrl: target.photos[0]?.url || null,
+      },
+    });
+  }, [matchedProfile, matchedConversationId, matchedMatchId, dismissMatchCelebration, advance, navigation]);
+
+  const handleKeepSwiping = useCallback(() => {
+    dismissMatchCelebration();
+    advance();
+  }, [dismissMatchCelebration, advance]);
+
+  const handleCloseFilterSheet = useCallback(() => {
+    closeFilterSheet();
+    setIndex(0);
+  }, [closeFilterSheet]);
+
+  return (
+    <View style={styles.root}>
+      <View style={styles.header}>
+        <Text style={styles.logo}>SoulMate</Text>
+        <View style={styles.segment}>
+          <TouchableOpacity
+            style={[styles.segmentBtn, viewMode === 'stack' && styles.segmentBtnActive]}
+            onPress={() => setViewMode('stack')}
+            activeOpacity={0.85}
+          >
+            <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={viewMode === 'stack' ? colors.paper : colors.ink} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+              <Rect x={5} y={3} width={14} height={15} rx={3} />
+              <Path d="M8 21h8" />
+            </Svg>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.segmentBtn, viewMode === 'feed' && styles.segmentBtnActive]}
+            onPress={() => setViewMode('feed')}
+            activeOpacity={0.85}
+          >
+            <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={viewMode === 'feed' ? colors.paper : colors.ink} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+              <Rect x={4} y={3} width={16} height={7} rx={2} />
+              <Rect x={4} y={14} width={16} height={7} rx={2} />
+            </Svg>
+          </TouchableOpacity>
+        </View>
+        <TouchableOpacity style={styles.filterBtn} onPress={() => useUIStore.getState().openFilterSheet()} activeOpacity={0.85}>
+          <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={2.2} strokeLinecap="round">
+            <Line x1={4} y1={7} x2={20} y2={7} />
+            <Line x1={7} y1={12} x2={17} y2={12} />
+            <Line x1={10} y1={17} x2={14} y2={17} />
+          </Svg>
+          {activeFilters && <View style={styles.filterDot} />}
+        </TouchableOpacity>
+      </View>
+
+      {isLoading ? (
+        <View style={styles.centerFill}>
+          <ActivityIndicator size="large" color={colors.green} />
+        </View>
+      ) : !current ? (
+        <View style={styles.centerFill}>
+          <Text style={styles.emptyTitle}>That's everyone for now</Text>
+          <Text style={styles.emptySubtitle}>Check back later, or widen your filters to see more people.</Text>
+        </View>
+      ) : viewMode === 'stack' ? (
+        <View style={styles.stackWrap}>
+          <View style={styles.cardArea}>
+            <View style={styles.cardShadow} />
+            <SwipeCard
+              key={current.id}
+              profile={current}
+              onSwiped={(direction) => swipe(current, direction)}
+              onSeeFullProfile={() => handleSeeFullProfile(current)}
+            />
+          </View>
+          <View style={styles.actionBarWrap}>
+            <SwipeActionBar onPass={handlePass} onCompliment={openComplimentSheet} onLike={handleLike} />
+          </View>
+        </View>
+      ) : (
+        <FeedView
+          profile={current}
+          onSeeFullProfile={() => handleSeeFullProfile(current)}
+          onCompliment={openComplimentSheet}
+          onLike={handleLike}
+          onPass={handlePass}
+        />
+      )}
+
+      <ComplimentSheet
+        visible={isComplimentSheetOpen}
+        profile={current || null}
+        onClose={closeComplimentSheet}
+        onSend={handleComplimentSend}
+      />
+
+      {matchedProfile && (
+        <MatchCelebration profile={matchedProfile} onSendMessage={handleSendMessage} onKeepSwiping={handleKeepSwiping} />
+      )}
+
+      <FilterSheet visible={isFilterSheetOpen} onClose={handleCloseFilterSheet} />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.paper },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 8,
+  },
+  logo: { fontFamily: 'Nunito_900Black', fontSize: 21, letterSpacing: -0.6, color: colors.green, marginRight: 'auto' },
+  segment: { flexDirection: 'row', backgroundColor: '#EFEBE0', borderRadius: radius.pill, padding: 3, gap: 2 },
+  segmentBtn: { width: 34, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  segmentBtnActive: { backgroundColor: colors.ink },
+  filterBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    borderWidth: 1.5, borderColor: colors.line,
+    backgroundColor: colors.white,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  filterDot: {
+    position: 'absolute', top: 6, right: 6,
+    width: 8, height: 8, borderRadius: 4,
+    backgroundColor: colors.yellow, borderWidth: 1.5, borderColor: colors.ink,
+  },
+  stackWrap: { flex: 1, paddingHorizontal: 20 },
+  cardArea: { flex: 1, position: 'relative' },
+  cardShadow: {
+    position: 'absolute',
+    left: 10, right: 10, top: 14, bottom: -6,
+    borderRadius: 26,
+    backgroundColor: '#EFEBE0',
+    borderWidth: 1.5,
+    borderColor: colors.line,
+  },
+  actionBarWrap: { paddingVertical: 16 },
+  centerFill: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
+  emptyTitle: { fontFamily: 'Nunito_900Black', fontSize: 21, color: colors.ink, textAlign: 'center' },
+  emptySubtitle: { fontFamily: 'Nunito_600SemiBold', fontSize: 14, color: colors.muted, textAlign: 'center', marginTop: 8, lineHeight: 20 },
+});
+
+export default DiscoverScreen;

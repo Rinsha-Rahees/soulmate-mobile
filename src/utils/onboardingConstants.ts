@@ -1,0 +1,6 @@
+export const ONBOARDING_PHOTO_MIN = 2;
+export const ONBOARDING_PHOTO_MAX = 6;
+export const ONBOARDING_INTERESTS_REQUIRED = 5;
+export const ONBOARDING_BIO_MIN_LENGTH = 10;
+export const ONBOARDING_TOTAL_STEPS = 7;
+export const ONBOARDING_EDIT_TOTAL_STEPS = 6;

@@ -1,0 +1,316 @@
+// ChatScreen — real-time 1:1 conversation. Matches SoulMate.dc.html's `isChat`
+// screen: back button + circular avatar + name/subtitle header, a message
+// list with self bubbles (green/paper, rounded except bottom-right) and
+// other-person bubbles (white/ink/bordered, rounded except bottom-left), a
+// typing-indicator bubble, and a text input + circular send button. The
+// design's Call/Attach header menus are intentionally skipped — there's no
+// real calling or media infrastructure behind them, and building
+// non-functional buttons would be dishonest UI.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  ActivityIndicator,
+} from 'react-native';
+import { Image } from 'expo-image';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import Svg, { Path } from 'react-native-svg';
+import { colors } from '@/theme';
+import { useAuthStore } from '@/store/authStore';
+import { useChatMessages, useTypingIndicator } from '@/hooks/useMessages';
+import { useUnmatch } from '@/hooks/useMatches';
+import { useBlockUser, useReportUser } from '@/hooks/useSafety';
+import { BlockReportSheet } from '@/components/safety/BlockReportSheet';
+import { ReportReason } from '@/api/safety.api';
+import { Message } from '@/types';
+
+type ChatRouteParams = {
+  Chat: {
+    conversationId: string;
+    matchId?: string | null;
+    otherUserId: string;
+    otherName: string;
+    otherPhotoUrl: string | null;
+  };
+};
+
+const BackIcon = () => (
+  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M15 18l-6-6 6-6" />
+  </Svg>
+);
+
+const ShieldIcon = () => (
+  <Svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6l7-3z" />
+  </Svg>
+);
+
+const SendIcon = () => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M5 12h14M13 6l6 6-6 6" />
+  </Svg>
+);
+
+function formatMatchedSubtitle(): string {
+  return 'Say hello 👋';
+}
+
+function formatBubbleTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+export const ChatScreen: React.FC = () => {
+  const navigation = useNavigation<any>();
+  const route = useRoute<RouteProp<ChatRouteParams, 'Chat'>>();
+  const { conversationId, matchId, otherUserId, otherName, otherPhotoUrl } = route.params;
+
+  const currentUserId = useAuthStore((s) => s.session?.user?.id);
+  const { messages, isLoading, sendMessage } = useChatMessages({
+    conversationId,
+    currentUserId,
+  });
+  const { otherIsTyping, notifyTyping } = useTypingIndicator(conversationId, currentUserId);
+  const { mutate: unmatch } = useUnmatch();
+  const { mutate: blockUser } = useBlockUser();
+  const { mutate: reportUser } = useReportUser();
+  const [isSafetySheetOpen, setSafetySheetOpen] = useState(false);
+
+  const [draft, setDraft] = useState('');
+  const listRef = useRef<FlatList<Message>>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+    }
+  }, [messages.length, otherIsTyping]);
+
+  const handleChangeDraft = useCallback(
+    (text: string) => {
+      setDraft(text);
+      notifyTyping(text.length > 0);
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = setTimeout(() => notifyTyping(false), 2500);
+    },
+    [notifyTyping]
+  );
+
+  const handleSend = useCallback(() => {
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    sendMessage(trimmed);
+    setDraft('');
+    notifyTyping(false);
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+  }, [draft, sendMessage, notifyTyping]);
+
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    };
+  }, []);
+
+  const didBlockRef = useRef(false);
+  const handleBlock = useCallback(() => {
+    if (currentUserId) blockUser({ blockerId: currentUserId, blockedId: otherUserId });
+    if (matchId) unmatch(matchId);
+    didBlockRef.current = true;
+  }, [currentUserId, blockUser, otherUserId, matchId, unmatch]);
+
+  const handleReportReason = useCallback(
+    (reason: ReportReason) => {
+      if (currentUserId) reportUser({ reporterId: currentUserId, reportedId: otherUserId, reason });
+    },
+    [currentUserId, reportUser, otherUserId]
+  );
+
+  const handleSafetySheetClose = useCallback(() => {
+    setSafetySheetOpen(false);
+    if (didBlockRef.current) navigation.goBack();
+  }, [navigation]);
+
+  const renderMessage = ({ item }: { item: Message }) => {
+    const isSelf = item.senderId === currentUserId;
+    return (
+      <View style={[styles.bubbleRow, isSelf ? styles.bubbleRowSelf : styles.bubbleRowOther]}>
+        <View style={[styles.bubble, isSelf ? styles.bubbleSelf : styles.bubbleOther]}>
+          <Text style={[styles.bubbleText, isSelf ? styles.bubbleTextSelf : styles.bubbleTextOther]}>{item.content}</Text>
+        </View>
+        <Text style={[styles.bubbleTime, isSelf ? styles.bubbleTimeSelf : styles.bubbleTimeOther]}>{formatBubbleTime(item.createdAt)}</Text>
+      </View>
+    );
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+    >
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={styles.backBtn}>
+          <BackIcon />
+        </TouchableOpacity>
+        <View style={styles.headerAvatar}>
+          <Image source={{ uri: otherPhotoUrl || undefined }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.headerName} numberOfLines={1}>{otherName}</Text>
+          <Text style={styles.headerSubtitle} numberOfLines={1}>{formatMatchedSubtitle()}</Text>
+        </View>
+        <TouchableOpacity style={styles.shieldBtn} onPress={() => setSafetySheetOpen(true)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <ShieldIcon />
+        </TouchableOpacity>
+      </View>
+
+      {isLoading ? (
+        <View style={styles.centerFill}>
+          <ActivityIndicator size="large" color={colors.green} />
+        </View>
+      ) : (
+        <FlatList
+          ref={listRef}
+          data={messages}
+          keyExtractor={(m) => m.id}
+          renderItem={renderMessage}
+          contentContainerStyle={styles.listContent}
+          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+          ListHeaderComponent={
+            messages.length === 0 ? (
+              <View style={styles.systemPill}>
+                <Text style={styles.systemPillText}>You matched with {otherName}. Say hi!</Text>
+              </View>
+            ) : null
+          }
+          ListFooterComponent={
+            otherIsTyping ? (
+              <View style={[styles.bubbleRow, styles.bubbleRowOther]}>
+                <View style={[styles.bubble, styles.bubbleOther, styles.typingBubble]}>
+                  <View style={styles.typingDot} />
+                  <View style={[styles.typingDot, { opacity: 0.7 }]} />
+                  <View style={[styles.typingDot, { opacity: 0.4 }]} />
+                </View>
+              </View>
+            ) : null
+          }
+        />
+      )}
+
+      <View style={styles.inputBar}>
+        <TextInput
+          style={styles.input}
+          placeholder="Type a message"
+          placeholderTextColor={colors.mutedLight}
+          value={draft}
+          onChangeText={handleChangeDraft}
+          multiline
+          maxLength={1000}
+        />
+        <TouchableOpacity
+          style={[styles.sendBtn, !draft.trim() && styles.sendBtnDisabled]}
+          onPress={handleSend}
+          disabled={!draft.trim()}
+          activeOpacity={0.85}
+        >
+          <SendIcon />
+        </TouchableOpacity>
+      </View>
+
+      <BlockReportSheet
+        visible={isSafetySheetOpen}
+        name={otherName}
+        onClose={handleSafetySheetClose}
+        onBlock={handleBlock}
+        onReport={handleReportReason}
+      />
+    </KeyboardAvoidingView>
+  );
+};
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.paper },
+  centerFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
+    borderBottomWidth: 1.5,
+    borderBottomColor: colors.lineLight,
+  },
+  backBtn: { padding: 2 },
+  headerAvatar: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden', borderWidth: 2, borderColor: colors.line, backgroundColor: '#DCD6C6' },
+  headerName: { fontFamily: 'Nunito_900Black', fontSize: 16, color: colors.ink, letterSpacing: -0.2 },
+  headerSubtitle: { fontFamily: 'Nunito_600SemiBold', fontSize: 12, color: colors.muted, marginTop: 1 },
+  shieldBtn: { padding: 4 },
+  listContent: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, gap: 10 },
+  systemPill: {
+    alignSelf: 'center',
+    backgroundColor: colors.sage,
+    borderWidth: 1.5,
+    borderColor: colors.sageBorder,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    marginBottom: 10,
+    maxWidth: '85%',
+  },
+  systemPillText: { fontFamily: 'Nunito_700Bold', fontSize: 12.5, color: colors.green, textAlign: 'center', lineHeight: 18 },
+  bubbleRow: { maxWidth: '78%' },
+  bubbleRowSelf: { alignSelf: 'flex-end', alignItems: 'flex-end' },
+  bubbleRowOther: { alignSelf: 'flex-start', alignItems: 'flex-start' },
+  bubble: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18 },
+  bubbleSelf: { backgroundColor: colors.green, borderBottomRightRadius: 4 },
+  bubbleOther: { backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.line, borderBottomLeftRadius: 4 },
+  bubbleText: { fontFamily: 'Nunito_600SemiBold', fontSize: 14.5, lineHeight: 20 },
+  bubbleTextSelf: { color: colors.paper },
+  bubbleTextOther: { color: colors.ink },
+  bubbleTime: { fontFamily: 'Nunito_700Bold', fontSize: 10.5, color: colors.mutedLight, marginTop: 3, marginHorizontal: 4 },
+  bubbleTimeSelf: {},
+  bubbleTimeOther: {},
+  typingBubble: { flexDirection: 'row', gap: 4, alignItems: 'center', paddingVertical: 13 },
+  typingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.mutedLight },
+  inputBar: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderTopWidth: 1.5,
+    borderTopColor: colors.lineLight,
+    backgroundColor: colors.paper,
+  },
+  input: {
+    flex: 1,
+    fontFamily: 'Nunito_600SemiBold',
+    fontSize: 14.5,
+    color: colors.ink,
+    backgroundColor: colors.white,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    maxHeight: 100,
+  },
+  sendBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: colors.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendBtnDisabled: { backgroundColor: colors.line },
+});
+
+export default ChatScreen;
