@@ -3,9 +3,10 @@
 // list with self bubbles (green/paper, rounded except bottom-right) and
 // other-person bubbles (white/ink/bordered, rounded except bottom-left), a
 // typing-indicator bubble, and a text input + circular send button. The
-// design's Call/Attach header menus are intentionally skipped — there's no
-// real calling or media infrastructure behind them, and building
-// non-functional buttons would be dishonest UI.
+// header has a phone button that starts a real in-app voice call (WebRTC,
+// see services/callEngine.ts). The design's Attach menu is still skipped —
+// there's no media-upload infrastructure behind it, and a non-functional
+// button would be dishonest UI.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
@@ -29,6 +30,9 @@ import { useBlockUser, useReportUser } from '@/hooks/useSafety';
 import { BlockReportSheet } from '@/components/safety/BlockReportSheet';
 import { ReportReason } from '@/api/safety.api';
 import { Message } from '@/types';
+import { useCallStore } from '@/store/callStore';
+import { startCall } from '@/services/callEngine';
+import { FEATURES } from '@/config/features';
 
 type ChatRouteParams = {
   Chat: {
@@ -43,6 +47,12 @@ type ChatRouteParams = {
 const BackIcon = () => (
   <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
     <Path d="M15 18l-6-6 6-6" />
+  </Svg>
+);
+
+const PhoneIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.green} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" />
   </Svg>
 );
 
@@ -81,6 +91,15 @@ export const ChatScreen: React.FC = () => {
   const { mutate: blockUser } = useBlockUser();
   const { mutate: reportUser } = useReportUser();
   const [isSafetySheetOpen, setSafetySheetOpen] = useState(false);
+  const callPhase = useCallStore((st) => st.phase);
+
+  const handleCall = useCallback(() => {
+    void startCall({
+      conversationId,
+      calleeId: otherUserId,
+      peer: { userId: otherUserId, name: otherName, photoUrl: otherPhotoUrl },
+    });
+  }, [conversationId, otherUserId, otherName, otherPhotoUrl]);
 
   const [draft, setDraft] = useState('');
   const listRef = useRef<FlatList<Message>>(null);
@@ -165,6 +184,18 @@ export const ChatScreen: React.FC = () => {
           <Text style={styles.headerName} numberOfLines={1}>{otherName}</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>{formatMatchedSubtitle()}</Text>
         </View>
+        {FEATURES.voiceCalls ? (
+        <TouchableOpacity
+            style={[styles.callBtn, callPhase !== 'idle' && { opacity: 0.4 }]}
+            onPress={handleCall}
+            disabled={callPhase !== 'idle'}
+            accessibilityRole="button"
+            accessibilityLabel={`Voice call ${otherName}`}
+            hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+          >
+            <PhoneIcon />
+          </TouchableOpacity>
+        ) : null}
         <TouchableOpacity style={styles.shieldBtn} onPress={() => setSafetySheetOpen(true)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
           <ShieldIcon />
         </TouchableOpacity>
@@ -251,6 +282,7 @@ const styles = StyleSheet.create({
   headerAvatar: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden', borderWidth: 2, borderColor: colors.line, backgroundColor: '#DCD6C6' },
   headerName: { fontFamily: 'Nunito_900Black', fontSize: 16, color: colors.ink, letterSpacing: -0.2 },
   headerSubtitle: { fontFamily: 'Nunito_600SemiBold', fontSize: 12, color: colors.muted, marginTop: 1 },
+  callBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.sage, borderWidth: 1.5, borderColor: colors.sageBorder, alignItems: 'center', justifyContent: 'center' },
   shieldBtn: { padding: 4 },
   listContent: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, gap: 10 },
   systemPill: {

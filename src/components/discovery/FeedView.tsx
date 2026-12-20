@@ -53,9 +53,11 @@ interface FeedViewProps {
   onCompliment: () => void;
   onLike: () => void;
   onPass: () => void;
+  /** Preview mode (Profile → "How others see you"): no like/compliment/pass controls. */
+  readOnly?: boolean;
 }
 
-export const FeedView: React.FC<FeedViewProps> = ({ profile, onSeeFullProfile, onCompliment, onLike, onPass }) => {
+export const FeedView: React.FC<FeedViewProps> = ({ profile, onSeeFullProfile, onCompliment, onLike, onPass, readOnly = false }) => {
   const tiles = buildFeedTiles(profile);
 
   return (
@@ -63,7 +65,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ profile, onSeeFullProfile, o
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.name}>{profile.name}, {profile.age}</Text>
-          <Text style={styles.meta}>{profile.city} · {profile.distanceKm ?? 0} km</Text>
+          <Text style={styles.meta}>{profile.city}{typeof profile.distanceKm === 'number' ? ` · ${profile.distanceKm} km` : ''}</Text>
         </View>
         <TouchableOpacity style={styles.seeProfileBtn} onPress={onSeeFullProfile} activeOpacity={0.85}>
           <Text style={styles.seeProfileText}>See full profile</Text>
@@ -91,6 +93,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ profile, onSeeFullProfile, o
                 <Text style={styles.promptA}>{tile.answer}</Text>
               </View>
             )}
+            {!readOnly && (
             <View style={styles.tileActions}>
               <TouchableOpacity style={styles.complimentBtn} onPress={onCompliment} activeOpacity={0.85}>
                 <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={colors.paper} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
@@ -103,12 +106,15 @@ export const FeedView: React.FC<FeedViewProps> = ({ profile, onSeeFullProfile, o
                 </Svg>
               </TouchableOpacity>
             </View>
+            )}
           </View>
         ))}
 
-        <TouchableOpacity style={styles.nextBtn} onPress={onPass} activeOpacity={0.85}>
-          <Text style={styles.nextText}>Not for me — next profile</Text>
-        </TouchableOpacity>
+        {!readOnly && (
+          <TouchableOpacity style={styles.nextBtn} onPress={onPass} activeOpacity={0.85}>
+            <Text style={styles.nextText}>Not for me — next profile</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </ScrollView>
   );

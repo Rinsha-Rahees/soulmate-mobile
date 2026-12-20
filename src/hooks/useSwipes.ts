@@ -35,7 +35,11 @@ export const useCreateSwipe = () => {
   return useMutation({
     mutationFn: async (input: SwipeInput): Promise<SwipeResult> => {
       const swipeRes = await createSwipe(input);
-      if (!swipeRes.success || input.action !== 'like') {
+      // A failed insert must surface as an error — returning "not matched"
+      // here is what used to let a swipe silently not save, so the same
+      // profile came back in the feed on the next load.
+      if (!swipeRes.success) throw new Error(swipeRes.error || 'Could not save your swipe');
+      if (input.action !== 'like') {
         return { matched: false, conversationId: null, matchId: null };
       }
 

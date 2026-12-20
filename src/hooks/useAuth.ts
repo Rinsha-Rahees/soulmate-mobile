@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuthStore } from '@/store/authStore';
 import * as authApi from '@/api/auth.api';
+import { supabase } from '@/api/supabase';
 import type { AuthSession, User } from '@/types';
 
 interface UseAuthReturn {
@@ -47,21 +48,38 @@ export const useAuth = (): UseAuthReturn => {
   const setError = useAuthStore((state) => state.setError);
   const clearAuth = useAuthStore((state) => state.clearAuth);
 
-  // Initialize auth on mount
+  // Initialize auth once the persisted app session has loaded — the check
+  // below compares it with Supabase's own session, so it must not run early.
   useEffect(() => {
-    initializeAuth();
-  }, []);
+    if (!isHydrating) initializeAuth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isHydrating]);
 
   const initializeAuth = useCallback(async () => {
     try {
       const response = await authApi.getSession();
       if (response.success && response.data) {
         setSession(response.data);
+      } else if (response.success && !response.data && useAuthStore.getState().session) {
+        // The app remembers a login but Supabase doesn't (expired, revoked, or
+        // the account was deleted). Carrying on would send every request as
+        // anonymous and fail silently under RLS — so sign out locally and let
+        // the user log in again.
+        clearAuth();
       }
     } catch (err) {
       console.error('Failed to initialize auth:', err);
     }
-  }, [setSession]);
+  }, [setSession, clearAuth]);
+
+  // If Supabase ends the session (sign-out elsewhere, refresh token rejected),
+  // mirror that in the app instead of staying "signed in" on a dead session.
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT' && useAuthStore.getState().session) clearAuth();
+    });
+    return () => data.subscription.unsubscribe();
+  }, [clearAuth]);
 
   /**
    * TESTING: sends an email OTP (phone-OTP body commented out below).

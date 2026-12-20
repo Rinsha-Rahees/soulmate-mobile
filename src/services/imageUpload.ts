@@ -1,5 +1,5 @@
 // imageUpload — crop/compress a local photo and upload it to the
-// `profile-photos` Storage bucket at {user_id}/{position}.jpg, per the
+// `profile-photos` Storage bucket at {user_id}/{position}-{timestamp}.jpg, per the
 // Image Storage section of the implementation plan.
 import { Platform } from 'react-native';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -24,7 +24,11 @@ export async function uploadProfilePhoto(
     { compress: QUALITY, format: ImageManipulator.SaveFormat.JPEG }
   );
 
-  const path = `${userId}/${position}.jpg`;
+  // Unique per upload: replacing a photo never overwrites the file the saved
+  // profile still points at, so cancelling an edit can't leave a profile whose
+  // photo row references a deleted/changed object. The old file is removed
+  // only after the new set is saved (see onboarding.api submitProfile).
+  const path = `${userId}/${position}-${Date.now()}.jpg`;
 
   // On web, expo-image-picker/expo-image-manipulator hand back a blob:
   // (sometimes data:) URI. expo-file-system's readAsStringAsync only
@@ -44,25 +48,15 @@ export async function uploadProfilePhoto(
 
   const { error } = await supabase.storage
     .from('profile-photos')
-    .upload(path, uploadBody, { contentType: 'image/jpeg', upsert: true });
+    .upload(path, uploadBody, { contentType: 'image/jpeg', upsert: false });
 
   if (error) throw error;
 
   const { data: publicUrlData } = supabase.storage.from('profile-photos').getPublicUrl(path);
 
-  // Remove-then-re-add reuses the same deterministic path
-  // ({user_id}/{position}.jpg), and `upsert: true` above overwrites the file
-  // in place rather than creating a new object. Supabase's CDN and the
-  // browser both cache a public URL by its exact string, so re-fetching that
-  // unchanged URL after an overwrite can still serve the previous photo's
-  // bytes for a while (this is what "re-uploading shows the old photo" is).
-  // A cache-busting query param makes every fresh upload's URL unique,
-  // forcing a real re-fetch instead of a stale cache hit.
-  const url = `${publicUrlData.publicUrl}?v=${Date.now()}`;
-
   return {
     path,
-    url,
+    url: publicUrlData.publicUrl,
     position,
     isMain: position === 1,
   };

@@ -1,28 +1,15 @@
 // Step 3 — Where you stand: belief, family belief, goals, relationship
 // type, mother tongue, languages spoken.
-import React, { useState, useMemo } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { typography } from '@/theme';
-import { SearchField } from '@/components/common/SearchField';
+import { LanguagePicker } from '@/components/common/ReferencePicker';
 import { ChipGroup } from '@/components/common/ChipGroup';
 import { useOnboardingStore } from '@/store/onboardingStore';
-import { BELIEFS, FAMILY_BELIEFS, GOALS, REL_TYPES, TONGUES, LANGUAGES } from '@/data/referenceData';
+import { BELIEFS, FAMILY_BELIEFS, GOALS, REL_TYPES } from '@/data/referenceData';
 
 export const Step3Beliefs: React.FC = () => {
   const draft = useOnboardingStore();
-  const [tongueSearch, setTongueSearch] = useState('');
-  const [langSearch, setLangSearch] = useState('');
-
-  const tongueMatches = useMemo(() => {
-    const q = tongueSearch.trim().toLowerCase();
-    return TONGUES.filter((l) => l.toLowerCase().includes(q)).slice(0, 7);
-  }, [tongueSearch]);
-
-  const langMatches = useMemo(() => {
-    const q = langSearch.trim().toLowerCase();
-    return LANGUAGES.filter((l) => l.toLowerCase().includes(q));
-  }, [langSearch]);
-
   return (
     <View>
       <Text style={typography.sizes.eyebrow}>Beliefs &amp; intentions</Text>
@@ -48,17 +35,10 @@ export const Step3Beliefs: React.FC = () => {
       <ChipGroup options={REL_TYPES} value={draft.relationshipType} onChange={(v) => draft.set('relationshipType', v as any)} variant="ink" />
 
       <Text style={[typography.sizes.label, { marginTop: 22, marginBottom: 7 }]}>Mother tongue</Text>
-      <View style={{ marginBottom: 10 }}>
-        <SearchField value={tongueSearch} onChangeText={setTongueSearch} placeholder="Search mother tongue" />
-      </View>
-      <ChipGroup options={tongueMatches} value={draft.motherTongue} onChange={(v) => draft.set('motherTongue', v as string)} variant="ink" />
-      {tongueMatches.length === 0 && <Text style={styles.empty}>No language matches that.</Text>}
+      <LanguagePicker value={draft.motherTongue} onChange={(v) => draft.set('motherTongue', v as string)} placeholder="Search mother tongue" />
 
       <Text style={[typography.sizes.label, { marginTop: 22, marginBottom: 7 }]}>Languages you speak</Text>
-      <View style={{ marginBottom: 10 }}>
-        <SearchField value={langSearch} onChangeText={setLangSearch} placeholder="Search language" />
-      </View>
-      <ChipGroup options={langMatches} value={draft.languages} onChange={(v) => draft.set('languages', v as any)} multi variant="yellow" />
+      <LanguagePicker multi value={draft.languages} onChange={(v) => draft.set('languages', v as string[])} placeholder="Search language" />
     </View>
   );
 };
@@ -66,7 +46,6 @@ export const Step3Beliefs: React.FC = () => {
 const styles = StyleSheet.create({
   labelWithNote: { fontFamily: 'Nunito_800ExtraBold', fontSize: 12, marginTop: 22, marginBottom: 9 },
   note: { fontFamily: 'Nunito_600SemiBold', color: '#6E6A5C' },
-  empty: { ...typography.sizes.small, marginTop: 4 },
 });
 
 export default Step3Beliefs;

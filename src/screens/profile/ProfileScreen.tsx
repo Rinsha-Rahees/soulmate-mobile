@@ -3,18 +3,19 @@
 // badge" CTA (verification itself ships in Phase 3 — this is just the
 // entry point, and taps explain that plainly rather than pretending to
 // start a flow that doesn't exist yet), belief badge, bio, prompts,
-// interests, a photo grid, "Edit profile & answers" (re-enters the 7-step
-// onboarding flow in edit mode via useOnboardingStore.startEditing), and
-// Sign out.
-import React, { useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+// interests, a photo gallery (every photo, with a visible fallback if one
+// fails to load), "Edit profile & answers" (opens EditProfileScreen, preloaded
+// via useOnboardingStore.startEditing), and Sign out.
+import React, { useCallback, useRef, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
-import Svg, { Polyline, Path } from 'react-native-svg';
+import Svg, { Polyline, Path, Circle } from 'react-native-svg';
 import { colors, radius } from '@/theme';
 import { Button } from '@/components/common/Button';
 import { useProfileStore } from '@/store/profileStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
+import { useUIStore } from '@/store/uiStore';
 import { useAuth } from '@/hooks/useAuth';
 import { cmToFt } from '@/data/referenceData';
 import { UserProfile, OnboardingDraft } from '@/types';
@@ -78,16 +79,72 @@ const ShieldIcon = () => (
   </Svg>
 );
 
+/** A gallery tile. If the image can't be loaded, say so (and offer the fix) instead of leaving a blank square. */
+const GalleryTile: React.FC<{ url: string; size: number; onOpen: () => void; onFix: () => void }> = ({ url, size, onOpen, onFix }) => {
+  const [failed, setFailed] = useState(false);
+  return (
+    <View style={[styles.photoThumb, { width: size, height: Math.round(size * 1.25) }]}>
+      {failed ? (
+        <TouchableOpacity style={styles.photoFailed} onPress={onFix} activeOpacity={0.85}>
+          <Text style={styles.photoFailedText}>Couldn't load.{'\n'}Tap to replace.</Text>
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity style={StyleSheet.absoluteFill} onPress={onOpen} activeOpacity={0.9}>
+          <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" onError={() => setFailed(true)} />
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+};
+
+/** Full-screen, swipeable photo viewer. */
+const PhotoViewer: React.FC<{ photos: { url: string; path: string }[]; startIndex: number | null; onClose: () => void }> = ({ photos, startIndex, onClose }) => {
+  const { width, height } = useWindowDimensions();
+  const scrollRef = useRef<ScrollView>(null);
+  const [page, setPage] = useState(0);
+  return (
+    <Modal visible={startIndex !== null} transparent={false} animationType="fade" onRequestClose={onClose}>
+      <View style={styles.viewerRoot}>
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onLayout={() => scrollRef.current?.scrollTo({ x: (startIndex ?? 0) * width, animated: false })}
+          onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
+        >
+          {photos.map((ph) => (
+            <View key={ph.path} style={{ width, height, justifyContent: 'center' }}>
+              <Image source={{ uri: ph.url }} style={{ width, height: height * 0.8 }} contentFit="contain" />
+            </View>
+          ))}
+        </ScrollView>
+        <Text style={styles.viewerCount}>{Math.min(page, photos.length - 1) + 1} / {photos.length}</Text>
+        <TouchableOpacity style={styles.viewerClose} onPress={onClose} activeOpacity={0.85}>
+          <Text style={styles.viewerCloseText}>Close</Text>
+        </TouchableOpacity>
+      </View>
+    </Modal>
+  );
+};
+
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const profile = useProfileStore((s) => s.currentProfile);
   const clearProfile = useProfileStore((s) => s.clearProfile);
   const startEditing = useOnboardingStore((s) => s.startEditing);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  // Fixed pixel sizes (3 per row inside the 20px side padding) — percentage + aspect-ratio
+  // sizing collapsed the tiles into thin lines.
+  const { width: windowWidth } = useWindowDimensions();
+  const tileSize = Math.floor((windowWidth - 40 - 16) / 3);
   const { signOut } = useAuth();
 
   const handleSignOut = async () => {
     await signOut();
     clearProfile();
+    useUIStore.setState({ swipedUserIds: {} }); // swipes hidden this session belong to the account that's leaving
+    useOnboardingStore.getState().reset(); // don't leave this account's draft for the next sign-in
   };
 
   const handleEdit = useCallback(() => {
@@ -95,6 +152,10 @@ export const ProfileScreen: React.FC = () => {
     startEditing(profileToDraft(profile));
     navigation.navigate('EditProfile');
   }, [profile, startEditing, navigation]);
+
+  const handlePreview = useCallback(() => {
+    navigation.navigate('ProfilePreview');
+  }, [navigation]);
 
   const handleGetVerified = useCallback(() => {
     navigation.navigate('Verify');
@@ -114,13 +175,19 @@ export const ProfileScreen: React.FC = () => {
   // mapRow), but guards here regardless since this screen reads straight
   // from the persisted profileStore cache, not a fresh query.
   const photos = profile.photos || [];
-  const extraPhotos = photos.slice(1);
+  const sortedPhotos = [...photos].sort((a, b) => a.position - b.position);
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.headerRow}>
         <View style={styles.avatarWrap}>
-          <Image source={{ uri: photos[0]?.url }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          {sortedPhotos[0]?.url ? (
+            <Image source={{ uri: sortedPhotos[0].url }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          ) : (
+            <View style={styles.avatarFallback}>
+              <Text style={styles.avatarInitial}>{(profile.name || '?').charAt(0).toUpperCase()}</Text>
+            </View>
+          )}
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={styles.nameRow}>
@@ -129,6 +196,12 @@ export const ProfileScreen: React.FC = () => {
           </View>
           <Text style={styles.meta} numberOfLines={1}>{profile.city}, {profile.country} · {cmToFt(profile.heightCm)}</Text>
         </View>
+        <TouchableOpacity style={styles.editIconBtn} onPress={handlePreview} activeOpacity={0.85}>
+          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+            <Path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+            <Circle cx={12} cy={12} r={3} />
+          </Svg>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.editIconBtn} onPress={handleEdit} activeOpacity={0.85}>
           <EditIcon />
         </TouchableOpacity>
@@ -156,6 +229,22 @@ export const ProfileScreen: React.FC = () => {
           </Svg>
         </TouchableOpacity>
       )}
+
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>Photos{sortedPhotos.length ? ` · ${sortedPhotos.length}` : ''}</Text>
+        {sortedPhotos.length > 0 ? (
+          <View style={styles.photoGrid}>
+            {sortedPhotos.map((photo, i) => (
+              <GalleryTile key={photo.path} url={photo.url} size={tileSize} onOpen={() => setViewerIndex(i)} onFix={handleEdit} />
+            ))}
+          </View>
+        ) : (
+          <TouchableOpacity style={styles.noPhotos} onPress={handleEdit} activeOpacity={0.85}>
+            <Text style={styles.noPhotosTitle}>No photos on your profile</Text>
+            <Text style={styles.noPhotosBody}>Profiles with photos get seen. Tap to add some.</Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
       <View style={styles.section}>
         <Text style={styles.sectionLabel}>Belief</Text>
@@ -196,23 +285,12 @@ export const ProfileScreen: React.FC = () => {
         </View>
       )}
 
-      {extraPhotos.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Photos</Text>
-          <View style={styles.photoGrid}>
-            {extraPhotos.map((photo, i) => (
-              <View key={i} style={styles.photoThumb}>
-                <Image source={{ uri: photo.url }} style={StyleSheet.absoluteFill} contentFit="cover" />
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
-
       <View style={{ marginTop: 28, gap: 10 }}>
+        <Button label="See how others see you" onPress={handlePreview} variant="secondary" size="lg" fullWidth />
         <Button label="Edit profile & answers" onPress={handleEdit} variant="primary" size="lg" fullWidth />
         <Button label="Sign out" onPress={handleSignOut} variant="outline" size="lg" fullWidth />
       </View>
+      <PhotoViewer photos={sortedPhotos} startIndex={viewerIndex} onClose={() => setViewerIndex(null)} />
     </ScrollView>
   );
 };
@@ -220,7 +298,7 @@ export const ProfileScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
   content: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 32 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 18 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18 },
   avatarWrap: {
     width: 78, height: 78, borderRadius: 39, overflow: 'hidden',
     borderWidth: 3, borderColor: colors.yellow, backgroundColor: '#DCD6C6',
@@ -263,7 +341,18 @@ const styles = StyleSheet.create({
   interestChip: { backgroundColor: colors.sage, borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 8 },
   interestText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 13, color: colors.deepGreen },
   photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  photoThumb: { width: '31%', aspectRatio: 0.8, borderRadius: 14, overflow: 'hidden', borderWidth: 1.5, borderColor: colors.line, backgroundColor: '#DCD6C6' },
+  photoThumb: { borderRadius: 14, overflow: 'hidden', borderWidth: 1.5, borderColor: colors.line, backgroundColor: '#DCD6C6' },
+  viewerRoot: { flex: 1, backgroundColor: '#000' },
+  viewerCount: { position: 'absolute', top: 54, alignSelf: 'center', fontFamily: 'Nunito_800ExtraBold', fontSize: 14, color: '#fff' },
+  viewerClose: { position: 'absolute', top: 46, right: 18, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)' },
+  viewerCloseText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 13, color: '#fff' },
+  avatarFallback: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sage },
+  avatarInitial: { fontFamily: 'Nunito_900Black', fontSize: 30, color: colors.deepGreen },
+  photoFailed: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 6, backgroundColor: '#F4F1E7' },
+  photoFailedText: { fontFamily: 'Nunito_700Bold', fontSize: 10.5, lineHeight: 14, color: colors.error, textAlign: 'center' },
+  noPhotos: { padding: 18, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.line, backgroundColor: colors.white },
+  noPhotosTitle: { fontFamily: 'Nunito_800ExtraBold', fontSize: 14, color: colors.ink },
+  noPhotosBody: { fontFamily: 'Nunito_600SemiBold', fontSize: 12.5, color: colors.muted, marginTop: 3 },
   emptyRoot: { flex: 1, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 40 },
   emptyTitle: { fontFamily: 'Nunito_800ExtraBold', fontSize: 16, color: colors.muted },
 });

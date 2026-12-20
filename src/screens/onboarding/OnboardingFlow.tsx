@@ -5,7 +5,7 @@
 // TESTING NOTE: step 0 verified phone-OTP; that call is commented out below
 // and replaced with email-OTP (see auth.api.ts / Step0Account.tsx for the
 // same swap, same reasoning — no Twilio subscription needed to test).
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, ScrollView, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { colors } from '@/theme';
@@ -16,13 +16,9 @@ import { useAuthStore } from '@/store/authStore';
 import { useProfileStore } from '@/store/profileStore';
 import { authApi } from '@/api/auth.api';
 import { submitProfile } from '@/api/onboarding.api';
+import { isValidStep } from '@/utils/onboardingValidation';
 // import { DIALS } from '@/data/referenceData'; // phone-OTP only
-import {
-  ONBOARDING_TOTAL_STEPS,
-  ONBOARDING_EDIT_TOTAL_STEPS,
-  ONBOARDING_PHOTO_MIN,
-  ONBOARDING_INTERESTS_REQUIRED,
-} from '@/utils/onboardingConstants';
+import { ONBOARDING_TOTAL_STEPS, ONBOARDING_EDIT_TOTAL_STEPS } from '@/utils/onboardingConstants';
 
 import Step0Account from './steps/Step0Account';
 import Step1Basics from './steps/Step1Basics';
@@ -34,30 +30,6 @@ import Step6Photos from './steps/Step6Photos';
 
 const STEPS = [Step0Account, Step1Basics, Step2PlaceHeight, Step3Beliefs, Step4LifeDetails, Step5InterestsBio, Step6Photos];
 
-function isValidStep(step: number, draft: ReturnType<typeof useOnboardingStore.getState>): boolean {
-  switch (step) {
-    case 0:
-      return draft.otpSent && draft.otp.length === 6;
-    case 1: {
-      const age = draft.dobYear ? new Date().getFullYear() - parseInt(draft.dobYear, 10) : 0;
-      return !!draft.name.trim() && !!draft.dobDay && !!draft.dobMonth && draft.dobYear.length === 4 && age >= 18 && !!draft.gender && draft.showMe.length > 0;
-    }
-    case 2:
-      return !!draft.country && !!draft.city && draft.heightCm > 0;
-    case 3:
-      return !!draft.belief && draft.relationshipGoals.length > 0 && !!draft.relationshipType && !!draft.motherTongue && draft.languages.length > 0;
-    case 4:
-      return !!draft.education && !!draft.maritalStatus && !!draft.exercise && !!draft.smoke && !!draft.drink;
-    case 5:
-      // "About me" is optional — only the 5 interests are required to continue.
-      return draft.interests.length === ONBOARDING_INTERESTS_REQUIRED;
-    case 6:
-      return draft.photos.length >= ONBOARDING_PHOTO_MIN && draft.agreedRules;
-    default:
-      return true;
-  }
-}
-
 export const OnboardingFlow: React.FC = () => {
   const navigation = useNavigation<any>();
   const draft = useOnboardingStore();
@@ -67,6 +39,14 @@ export const OnboardingFlow: React.FC = () => {
 
   const [busy, setBusy] = useState(false);
   const [stepError, setStepError] = useState('');
+  const scrollRef = useRef<ScrollView>(null);
+
+  // Every step renders inside the same ScrollView, so React Native keeps the
+  // previous step's scroll offset when the content swaps. Reset to the top
+  // whenever the step changes so each page opens at its heading.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [draft.step]);
 
   const totalSteps = draft.editing ? ONBOARDING_EDIT_TOTAL_STEPS : ONBOARDING_TOTAL_STEPS;
   const canContinue = isValidStep(draft.step, draft);
@@ -143,7 +123,7 @@ export const OnboardingFlow: React.FC = () => {
       <OnboardingHeader step={draft.step} totalSteps={totalSteps} showBack={showBack} onBack={handleBack} />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView ref={scrollRef} style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <StepComponent />
         </ScrollView>
       </KeyboardAvoidingView>

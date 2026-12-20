@@ -27,7 +27,13 @@ export const DiscoverScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const currentUserId = useAuthStore((s) => s.session?.user?.id);
   const [viewMode, setViewMode] = useState<ViewMode>('stack');
-  const [index, setIndex] = useState(0);
+  // user_ids already liked/passed this session (shared with the detail
+  // screen via uiStore). The server query also excludes swiped profiles, but
+  // its result is cached and refetches after the fact — this hides a profile
+  // the instant it's swiped, so it can never flash back while the list refreshes.
+  const seenIds = useUIStore((s) => s.swipedUserIds);
+  const markSwiped = useUIStore((s) => s.markSwiped);
+  const [swipeError, setSwipeError] = useState('');
   const [matchedConversationId, setMatchedConversationId] = useState<string | null>(null);
   const [matchedMatchId, setMatchedMatchId] = useState<string | null>(null);
 
@@ -44,26 +50,23 @@ export const DiscoverScreen: React.FC = () => {
   const closeFilterSheet = useUIStore((s) => s.closeFilterSheet);
   const activeFilters = useFilterStore((s) => hasActiveFilters(s.filters));
 
-  const current: UserProfile | undefined = queue[index];
-  const matchedProfile = useMemo(
-    () => (matchCelebrationFor ? queue.find((p) => p.id === matchCelebrationFor) || current : undefined),
-    [matchCelebrationFor, queue, current]
+  const current: UserProfile | undefined = useMemo(
+    () => queue.find((p) => !seenIds[p.userId]),
+    [queue, seenIds]
   );
-
-  const advance = useCallback(() => {
-    setIndex((i) => i + 1);
-  }, []);
+  // Kept as state (not looked up in `queue`): the swipe invalidates the
+  // discovery query, and the refetched list no longer contains the person
+  // you just matched with — the celebration would lose its profile mid-show.
+  const [matchedProfile, setMatchedProfile] = useState<UserProfile | null>(null);
 
   const swipe = useCallback(
     (profile: UserProfile, action: 'like' | 'pass', compliment?: { note: string; type: ComplimentHighlightType; ref: string }) => {
-      if (!currentUserId) {
-        advance();
-        return;
-      }
+      if (!currentUserId) return;
+      setSwipeError('');
       createSwipe(
         {
           swiperId: currentUserId,
-          swipedId: profile.id,
+          swipedId: profile.userId,
           action,
           complimentNote: compliment?.note,
           complimentHighlightType: compliment?.type,
@@ -74,16 +77,18 @@ export const DiscoverScreen: React.FC = () => {
             if (result.matched) {
               setMatchedConversationId(result.conversationId);
               setMatchedMatchId(result.matchId);
-              showMatchCelebration(profile.id);
-            } else {
-              advance();
+              setMatchedProfile(profile);
+              showMatchCelebration(profile.userId);
             }
+            // Hide only once the swipe is saved — if it failed, the card
+            // stays put and the error below tells the user why.
+            markSwiped(profile.userId);
           },
-          onError: () => advance(),
+          onError: (e) => setSwipeError(e instanceof Error ? e.message : 'Could not save that. Try again.'),
         }
       );
     },
-    [currentUserId, createSwipe, advance, showMatchCelebration]
+    [currentUserId, createSwipe, showMatchCelebration, markSwiped]
   );
 
   const handlePass = useCallback(() => {
@@ -117,28 +122,25 @@ export const DiscoverScreen: React.FC = () => {
     const conversationId = matchedConversationId;
     const matchId = matchedMatchId;
     dismissMatchCelebration();
-    advance();
     if (!target || !conversationId) return;
     navigation.navigate('MatchesTab', {
       screen: 'Chat',
       params: {
         conversationId,
         matchId,
-        otherUserId: target.id,
+        otherUserId: target.userId,
         otherName: target.name,
         otherPhotoUrl: target.photos[0]?.url || null,
       },
     });
-  }, [matchedProfile, matchedConversationId, matchedMatchId, dismissMatchCelebration, advance, navigation]);
+  }, [matchedProfile, matchedConversationId, matchedMatchId, dismissMatchCelebration, navigation]);
 
   const handleKeepSwiping = useCallback(() => {
     dismissMatchCelebration();
-    advance();
-  }, [dismissMatchCelebration, advance]);
+  }, [dismissMatchCelebration]);
 
   const handleCloseFilterSheet = useCallback(() => {
     closeFilterSheet();
-    setIndex(0);
   }, [closeFilterSheet]);
 
   return (
@@ -177,6 +179,12 @@ export const DiscoverScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
+      {!!swipeError && (
+        <TouchableOpacity style={styles.errorBanner} onPress={() => setSwipeError('')} activeOpacity={0.9}>
+          <Text style={styles.errorBannerText}>{swipeError} Tap to dismiss.</Text>
+        </TouchableOpacity>
+      )}
+
       {isLoading ? (
         <View style={styles.centerFill}>
           <ActivityIndicator size="large" color={colors.green} />
@@ -191,7 +199,7 @@ export const DiscoverScreen: React.FC = () => {
           <View style={styles.cardArea}>
             <View style={styles.cardShadow} />
             <SwipeCard
-              key={current.id}
+              key={current.userId}
               profile={current}
               onSwiped={(direction) => swipe(current, direction)}
               onSeeFullProfile={() => handleSeeFullProfile(current)}
@@ -218,7 +226,7 @@ export const DiscoverScreen: React.FC = () => {
         onSend={handleComplimentSend}
       />
 
-      {matchedProfile && (
+      {matchedProfile && matchCelebrationFor && (
         <MatchCelebration profile={matchedProfile} onSendMessage={handleSendMessage} onKeepSwiping={handleKeepSwiping} />
       )}
 
@@ -252,6 +260,8 @@ const styles = StyleSheet.create({
     width: 8, height: 8, borderRadius: 4,
     backgroundColor: colors.yellow, borderWidth: 1.5, borderColor: colors.ink,
   },
+  errorBanner: { marginHorizontal: 20, marginBottom: 8, backgroundColor: colors.error, borderRadius: 14, padding: 12 },
+  errorBannerText: { fontFamily: 'Nunito_700Bold', fontSize: 12.5, color: colors.white, textAlign: 'center' },
   stackWrap: { flex: 1, paddingHorizontal: 20 },
   cardArea: { flex: 1, position: 'relative' },
   cardShadow: {

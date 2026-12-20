@@ -304,3 +304,27 @@ export interface DiscoveryFilters {
   ageMin: number;
   ageMax: number;
 }
+
+// ============================================================================
+// REFERENCE DATA (Supabase ref_* tables — see supabase/reference_data.sql)
+// ============================================================================
+
+export interface RefCountry {
+  iso2: string;
+  name: string;
+  phoneCode: string | null;
+  flag: string | null;
+}
+
+export interface RefCity {
+  name: string;
+  stateName: string | null;
+  countryIso2: string;
+  countryName: string;
+}
+
+export interface RefLanguage {
+  code: string;
+  name: string;
+  isCommon: boolean;
+}

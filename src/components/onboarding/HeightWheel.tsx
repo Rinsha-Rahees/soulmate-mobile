@@ -1,6 +1,6 @@
 // HeightWheel — scrollable cm ruler (120-275cm) with cm/ft readout and
 // +/- nudge buttons. Matches the wheel picker in SoulMate.dc.html step 2.
-import React, { useCallback, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Svg, { Polyline } from 'react-native-svg';
@@ -17,9 +17,24 @@ interface HeightWheelProps {
   onChange: (cm: number) => void;
 }
 
+const clampCm = (cm: number) => Math.max(MIN_CM, Math.min(MAX_CM, cm));
+
 export const HeightWheel: React.FC<HeightWheelProps> = ({ value, onChange }) => {
   const scrollRef = useRef<ScrollView>(null);
   const didInitialScroll = useRef(false);
+  // `live` follows the ruler as it moves (readout + highlighted tick); the
+  // parent's `value` is only updated once scrolling settles, so the whole
+  // form isn't re-rendered on every tick.
+  const [live, setLive] = useState(value);
+  const lastCm = useRef(value);
+  const commitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setLive(value);
+    lastCm.current = value;
+  }, [value]);
+
+  useEffect(() => () => { if (commitTimer.current) clearTimeout(commitTimer.current); }, []);
 
   const scrollToCm = (cm: number, animated = true) => {
     scrollRef.current?.scrollTo({ y: (cm - MIN_CM) * ITEM_H, animated });
@@ -31,20 +46,27 @@ export const HeightWheel: React.FC<HeightWheelProps> = ({ value, onChange }) => 
     requestAnimationFrame(() => scrollToCm(value, false));
   };
 
-  const handleScrollEnd = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const idx = Math.round(e.nativeEvent.contentOffset.y / ITEM_H);
-      const cm = Math.max(MIN_CM, Math.min(MAX_CM, MIN_CM + idx));
-      if (cm !== value) {
-        onChange(cm);
-        Haptics.selectionAsync().catch(() => {});
-      }
-    },
-    [value, onChange]
-  );
+  // onScroll (not onMomentumScrollEnd): the momentum callback never fires on
+  // web or for a slow drag that ends without a fling, which left the wheel
+  // looking frozen. Track every scroll, then commit once it has been still
+  // for a moment.
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const cm = clampCm(MIN_CM + Math.round(e.nativeEvent.contentOffset.y / ITEM_H));
+    if (cm !== lastCm.current) {
+      lastCm.current = cm;
+      setLive(cm);
+      Haptics.selectionAsync().catch(() => {});
+    }
+    if (commitTimer.current) clearTimeout(commitTimer.current);
+    commitTimer.current = setTimeout(() => {
+      if (lastCm.current !== value) onChange(lastCm.current);
+    }, 140);
+  };
 
   const nudge = (delta: number) => {
-    const cm = Math.max(MIN_CM, Math.min(MAX_CM, value + delta));
+    const cm = clampCm(live + delta);
+    lastCm.current = cm;
+    setLive(cm);
     scrollToCm(cm);
     onChange(cm);
     Haptics.selectionAsync().catch(() => {});
@@ -55,9 +77,9 @@ export const HeightWheel: React.FC<HeightWheelProps> = ({ value, onChange }) => 
     const isDecade = cm % 10 === 0;
     const isMajor = cm % 5 === 0;
     const width = isDecade ? 46 : isMajor ? 32 : 18;
-    const isSelected = cm === value;
+    const isSelected = cm === live;
     ticks.push(
-      <View key={cm} style={[styles.row, { opacity: Math.max(0.18, 1 - Math.abs(cm - value) * 0.16) }]}>
+      <View key={cm} style={[styles.row, { opacity: Math.max(0.18, 1 - Math.abs(cm - live) * 0.16) }]}>
         <View style={[styles.tickBar, { width, height: isDecade ? 3 : 2, backgroundColor: isSelected ? colors.green : colors.ink }]} />
         <Text style={[styles.tickLabel, { color: isSelected ? colors.green : colors.muted }]}>
           {isDecade ? cm : ''}
@@ -76,15 +98,17 @@ export const HeightWheel: React.FC<HeightWheelProps> = ({ value, onChange }) => 
         snapToInterval={ITEM_H}
         decelerationRate="fast"
         onLayout={handleLayout}
-        onMomentumScrollEnd={handleScrollEnd}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+        nestedScrollEnabled
         contentContainerStyle={{ paddingVertical: (VISIBLE_H - ITEM_H) / 2 }}
       >
         {ticks}
       </ScrollView>
 
       <View style={styles.readout} pointerEvents="none">
-        <Text style={styles.cmText}>{value} cm</Text>
-        <Text style={styles.ftText}>{cmToFt(value)}</Text>
+        <Text style={styles.cmText}>{live} cm</Text>
+        <Text style={styles.ftText}>{cmToFt(live)}</Text>
       </View>
 
       <View style={styles.nudgeUp}>

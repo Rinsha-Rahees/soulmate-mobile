@@ -12,9 +12,11 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { colors, radius } from '@/theme';
 import { BottomSheet } from '@/components/common/BottomSheet';
+import { CityPicker, LanguagePicker } from '@/components/common/ReferencePicker';
+import { RangeSlider } from '@/components/common/RangeSlider';
 import { useFilterStore, FILTER_BOUNDS } from '@/store/filterStore';
 import {
-  CITIES, GENDER_PREFS, REL_TYPES, TONGUES, LANGUAGES, EDUCATION,
+  GENDER_PREFS, REL_TYPES, EDUCATION,
   MARITAL, SMOKE, DRINK, INCOME, BELIEFS, GOALS, cmToFt,
 } from '@/data/referenceData';
 import { DiscoveryFilters } from '@/types';
@@ -57,10 +59,9 @@ const ChipGroup: React.FC<{
 export const FilterSheet: React.FC<FilterSheetProps> = ({ visible, onClose }) => {
   const filters = useFilterStore((s) => s.filters);
   const toggle = useFilterStore((s) => s.toggle);
-  const setHeightMin = useFilterStore((s) => s.setHeightMin);
-  const setHeightMax = useFilterStore((s) => s.setHeightMax);
-  const setAgeMin = useFilterStore((s) => s.setAgeMin);
-  const setAgeMax = useFilterStore((s) => s.setAgeMax);
+  const setList = useFilterStore((s) => s.setList);
+  const setHeightRange = useFilterStore((s) => s.setHeightRange);
+  const setAgeRange = useFilterStore((s) => s.setAgeRange);
   const setDistanceKm = useFilterStore((s) => s.setDistanceKm);
   const reset = useFilterStore((s) => s.reset);
 
@@ -76,39 +77,34 @@ export const FilterSheet: React.FC<FilterSheetProps> = ({ visible, onClose }) =>
       </View>
       <Text style={styles.helper}>Leave a group empty to keep it open. Pick more than one where it applies.</Text>
 
-      <ChipGroup label="Location" options={CITIES} selected={filters.location} onToggle={onToggle('location')} />
+      <View style={{ marginTop: 20 }}>
+        <Text style={styles.groupLabel}>Location</Text>
+        <CityPicker multi value={filters.location} onChange={(v) => setList('location', v as string[])} />
+      </View>
 
       <View style={{ marginTop: 20 }}>
         <Text style={styles.groupLabel}>
           Height <Text style={styles.groupLabelMuted}>— {cmToFt(filters.heightMin)}–{cmToFt(filters.heightMax)} · {filters.heightMin}–{filters.heightMax} cm</Text>
         </Text>
-        <Slider
-          minimumValue={FILTER_BOUNDS.heightMin}
-          maximumValue={FILTER_BOUNDS.heightMax}
-          step={1}
-          value={filters.heightMin}
-          onValueChange={setHeightMin}
-          minimumTrackTintColor={colors.green}
-          maximumTrackTintColor={colors.line}
-          thumbTintColor={colors.green}
-        />
-        <Slider
-          minimumValue={FILTER_BOUNDS.heightMin}
-          maximumValue={FILTER_BOUNDS.heightMax}
-          step={1}
-          value={filters.heightMax}
-          onValueChange={setHeightMax}
-          minimumTrackTintColor={colors.green}
-          maximumTrackTintColor={colors.line}
-          thumbTintColor={colors.green}
-          style={{ marginTop: 4 }}
+        <RangeSlider
+          min={FILTER_BOUNDS.heightMin}
+          max={FILTER_BOUNDS.heightMax}
+          low={filters.heightMin}
+          high={filters.heightMax}
+          onChange={setHeightRange}
         />
       </View>
 
       <ChipGroup label="Show me" options={GENDER_PREFS} selected={filters.showMe} onToggle={onToggle('showMe')} />
       <ChipGroup label="Relationship type" options={REL_TYPES} selected={filters.relationshipType} onToggle={onToggle('relationshipType')} />
-      <ChipGroup label="Mother tongue" options={TONGUES} selected={filters.motherTongue} onToggle={onToggle('motherTongue')} />
-      <ChipGroup label="Languages spoken" options={LANGUAGES} selected={filters.languages} onToggle={onToggle('languages')} />
+      <View style={{ marginTop: 20 }}>
+        <Text style={styles.groupLabel}>Mother tongue</Text>
+        <LanguagePicker multi value={filters.motherTongue} onChange={(v) => setList('motherTongue', v as string[])} placeholder="Search mother tongue" />
+      </View>
+      <View style={{ marginTop: 20 }}>
+        <Text style={styles.groupLabel}>Languages spoken</Text>
+        <LanguagePicker multi value={filters.languages} onChange={(v) => setList('languages', v as string[])} placeholder="Search language" />
+      </View>
       <ChipGroup label="Education" options={EDUCATION} selected={filters.education} onToggle={onToggle('education')} />
       <ChipGroup label="Marital status" options={MARITAL} selected={filters.maritalStatus} onToggle={onToggle('maritalStatus')} />
       <ChipGroup label="Smoke" options={SMOKE} selected={filters.smoke} onToggle={onToggle('smoke')} />
@@ -144,26 +140,12 @@ export const FilterSheet: React.FC<FilterSheetProps> = ({ visible, onClose }) =>
         <Text style={styles.groupLabel}>
           Age <Text style={styles.groupLabelMuted}>— {filters.ageMin} to {filters.ageMax}</Text>
         </Text>
-        <Slider
-          minimumValue={FILTER_BOUNDS.ageMin}
-          maximumValue={FILTER_BOUNDS.ageMax}
-          step={1}
-          value={filters.ageMin}
-          onValueChange={setAgeMin}
-          minimumTrackTintColor={colors.green}
-          maximumTrackTintColor={colors.line}
-          thumbTintColor={colors.green}
-        />
-        <Slider
-          minimumValue={FILTER_BOUNDS.ageMin}
-          maximumValue={FILTER_BOUNDS.ageMax}
-          step={1}
-          value={filters.ageMax}
-          onValueChange={setAgeMax}
-          minimumTrackTintColor={colors.green}
-          maximumTrackTintColor={colors.line}
-          thumbTintColor={colors.green}
-          style={{ marginTop: 4 }}
+        <RangeSlider
+          min={FILTER_BOUNDS.ageMin}
+          max={FILTER_BOUNDS.ageMax}
+          low={filters.ageMin}
+          high={filters.ageMax}
+          onChange={setAgeRange}
         />
       </View>
 

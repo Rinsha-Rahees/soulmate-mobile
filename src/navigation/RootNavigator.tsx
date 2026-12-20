@@ -13,8 +13,13 @@ import { useProfileStore } from '@/store/profileStore';
 import { colors } from '@/theme';
 import AuthNavigator from './AuthNavigator';
 import AppNavigator from './AppNavigator';
-import OnboardingFlow from '@/screens/onboarding/OnboardingFlow';
+import EditProfileScreen from '@/screens/profile/EditProfileScreen';
+import ProfilePreviewScreen from '@/screens/profile/ProfilePreviewScreen';
 import VerifyScreen from '@/screens/profile/VerifyScreen';
+import { CallOverlay } from '@/components/calls/CallOverlay';
+import { startCallListener } from '@/services/callEngine';
+import { useAuthStore } from '@/store/authStore';
+import { FEATURES } from '@/config/features';
 
 const Stack = createNativeStackNavigator();
 
@@ -31,6 +36,22 @@ function useProfileHydrated() {
 
   return hydrated;
 }
+
+/**
+ * Keeps the incoming-call listener alive for as long as a signed-in user with
+ * a finished profile is in the app, and renders the full-screen call UI above
+ * every other screen (Modal), so a call can ring on any tab.
+ */
+const CallRuntime: React.FC = () => {
+  const userId = useAuthStore((s) => s.session?.user?.id);
+
+  useEffect(() => {
+    if (!FEATURES.voiceCalls || !userId) return;
+    return startCallListener(userId);
+  }, [userId]);
+
+  return <CallOverlay />;
+};
 
 const RootNavigator: React.FC = () => {
   const { isAuthenticated, isHydrating } = useAuth();
@@ -55,6 +76,7 @@ const RootNavigator: React.FC = () => {
   const hasCompletedOnboarding = isAuthenticated && !!currentProfile;
 
   return (
+    <>
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
         {!hasCompletedOnboarding ? (
@@ -62,12 +84,16 @@ const RootNavigator: React.FC = () => {
         ) : (
           <>
             <Stack.Screen name="App" component={AppNavigator} options={{ animation: 'none' }} />
-            {/* Reuses the same 7-step flow (in edit mode — see onboardingStore.startEditing)
-                as a full-screen modal on top of the tabs, so "Edit profile & answers"
-                doesn't need a second implementation of every step. */}
+            {/* One screen with a card per section; each opens its editor in a sheet
+                and a single Save writes everything (see EditProfileScreen). */}
             <Stack.Screen
               name="EditProfile"
-              component={OnboardingFlow}
+              component={EditProfileScreen}
+              options={{ animation: 'slide_from_bottom', presentation: 'modal' }}
+            />
+            <Stack.Screen
+              name="ProfilePreview"
+              component={ProfilePreviewScreen}
               options={{ animation: 'slide_from_bottom', presentation: 'modal' }}
             />
             <Stack.Screen
@@ -79,6 +105,8 @@ const RootNavigator: React.FC = () => {
         )}
       </Stack.Navigator>
     </NavigationContainer>
+    {hasCompletedOnboarding && FEATURES.voiceCalls ? <CallRuntime /> : null}
+    </>
   );
 };
 

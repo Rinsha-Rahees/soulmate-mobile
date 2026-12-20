@@ -22,10 +22,18 @@ import { UserProfile, ComplimentHighlightType } from '@/types';
 
 type DetailRouteParams = { ProfileDetail: { profile: UserProfile } };
 
-export const DetailScreen: React.FC = () => {
+interface DetailScreenProps {
+  /** Supplied when embedded (Profile preview); otherwise read from the route. */
+  profile?: UserProfile;
+  /** Preview mode: read-only — no like/pass/compliment, no block/report. */
+  preview?: boolean;
+  onBack?: () => void;
+}
+
+export const DetailScreen: React.FC<DetailScreenProps> = ({ profile: profileProp, preview = false, onBack }) => {
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<DetailRouteParams, 'ProfileDetail'>>();
-  const profile = route.params.profile;
+  const profile = (profileProp ?? route.params?.profile) as UserProfile;
 
   const currentUserId = useAuthStore((s) => s.session?.user?.id);
   const { mutate: createSwipe } = useCreateSwipe();
@@ -34,6 +42,7 @@ export const DetailScreen: React.FC = () => {
   const [matchedConversationId, setMatchedConversationId] = useState<string | null>(null);
   const [matchedMatchId, setMatchedMatchId] = useState<string | null>(null);
   const [isSafetySheetOpen, setSafetySheetOpen] = useState(false);
+  const [swipeError, setSwipeError] = useState('');
 
   const isComplimentSheetOpen = useUIStore((s) => s.isComplimentSheetOpen);
   const openComplimentSheet = useUIStore((s) => s.openComplimentSheet);
@@ -41,6 +50,7 @@ export const DetailScreen: React.FC = () => {
   const matchCelebrationFor = useUIStore((s) => s.matchCelebrationFor);
   const showMatchCelebration = useUIStore((s) => s.showMatchCelebration);
   const dismissMatchCelebration = useUIStore((s) => s.dismissMatchCelebration);
+  const markSwiped = useUIStore((s) => s.markSwiped);
 
   const swipe = useCallback(
     (action: 'like' | 'pass', compliment?: { note: string; type: ComplimentHighlightType; ref: string }) => {
@@ -51,7 +61,7 @@ export const DetailScreen: React.FC = () => {
       createSwipe(
         {
           swiperId: currentUserId,
-          swipedId: profile.id,
+          swipedId: profile.userId,
           action,
           complimentNote: compliment?.note,
           complimentHighlightType: compliment?.type,
@@ -59,19 +69,20 @@ export const DetailScreen: React.FC = () => {
         },
         {
           onSuccess: (result) => {
+            markSwiped(profile.userId);
             if (result.matched) {
               setMatchedConversationId(result.conversationId);
               setMatchedMatchId(result.matchId);
-              showMatchCelebration(profile.id);
+              showMatchCelebration(profile.userId);
             } else {
               navigation.goBack();
             }
           },
-          onError: () => navigation.goBack(),
+          onError: (e) => setSwipeError(e instanceof Error ? e.message : 'Could not save that. Try again.'),
         }
       );
     },
-    [currentUserId, createSwipe, navigation, profile.id, showMatchCelebration]
+    [currentUserId, createSwipe, navigation, profile.userId, showMatchCelebration, markSwiped]
   );
 
   const handleDetailPass = () => swipe('pass');
@@ -91,7 +102,7 @@ export const DetailScreen: React.FC = () => {
       params: {
         conversationId,
         matchId,
-        otherUserId: profile.id,
+        otherUserId: profile.userId,
         otherName: profile.name,
         otherPhotoUrl: profile.photos[0]?.url || null,
       },
@@ -104,11 +115,11 @@ export const DetailScreen: React.FC = () => {
 
   const [didBlock, setDidBlock] = useState(false);
   const handleBlock = () => {
-    if (currentUserId) blockUser({ blockerId: currentUserId, blockedId: profile.id });
+    if (currentUserId) blockUser({ blockerId: currentUserId, blockedId: profile.userId });
     setDidBlock(true);
   };
   const handleReportReason = (reason: ReportReason) => {
-    if (currentUserId) reportUser({ reporterId: currentUserId, reportedId: profile.id, reason });
+    if (currentUserId) reportUser({ reporterId: currentUserId, reportedId: profile.userId, reason });
   };
   const handleSafetySheetClose = () => {
     setSafetySheetOpen(false);
@@ -116,30 +127,38 @@ export const DetailScreen: React.FC = () => {
   };
 
   const heroPhoto = profile.photos[0]?.url;
-  const midPhoto = profile.photos[1]?.url ?? heroPhoto;
-  const lowerPhoto = profile.photos[2]?.url ?? heroPhoto;
+  const midPhoto = profile.photos[1]?.url;
+  const lowerPhoto = profile.photos[2]?.url;
 
-  const facts: [string, string][] = [
-    ['Family beliefs', profile.familyBelief || 'Religious'],
-    ['Height', `${cmToFt(profile.heightCm)} · ${profile.heightCm} cm`],
-    ['Education', profile.education],
-    ['Politics', profile.politicalView],
-    ['Marital status', profile.maritalStatus],
-    ['Kids', profile.haveKids],
-    ['Exercise', profile.exercise],
-    ['Drink', profile.drink],
-    ['Smoke', profile.smoke],
-    ['Languages', [profile.motherTongue, ...(profile.languages || [])].filter(Boolean).join(', ')],
-    ['Relationship type', profile.relationshipType],
-  ];
+  const facts = (
+    [
+      ['Family beliefs', profile.familyBelief],
+      ['Height', `${cmToFt(profile.heightCm)} · ${profile.heightCm} cm`],
+      ['Education', profile.education],
+      ['Politics', profile.politicalView],
+      ['Marital status', profile.maritalStatus],
+      ['Kids', profile.haveKids],
+      ['Exercise', profile.exercise],
+      ['Drink', profile.drink],
+      ['Smoke', profile.smoke],
+      ['Languages', [profile.motherTongue, ...(profile.languages || [])].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ')],
+      ['Relationship type', profile.relationshipType],
+      ['Work', profile.work],
+    ] as [string, string | null | undefined][]
+  ).filter(([, v]) => !!v) as [string, string][];
 
   return (
     <View style={styles.root}>
+      {!!swipeError && (
+        <TouchableOpacity style={styles.errorBanner} onPress={() => setSwipeError('')} activeOpacity={0.9}>
+          <Text style={styles.errorBannerText}>{swipeError} Tap to dismiss.</Text>
+        </TouchableOpacity>
+      )}
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <Image source={{ uri: heroPhoto }} style={StyleSheet.absoluteFill} contentFit="cover" />
           <LinearGradient colors={['rgba(16,15,9,.86)', 'rgba(16,15,9,0)']} start={{ x: 0, y: 1 }} end={{ x: 0, y: 0.46 }} style={StyleSheet.absoluteFill} />
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => (onBack ? onBack() : navigation.goBack())} activeOpacity={0.85}>
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
               <Polyline points="15 5 8 12 15 19" />
             </Svg>
@@ -153,7 +172,7 @@ export const DetailScreen: React.FC = () => {
                 </Svg>
               )}
             </View>
-            <Text style={styles.heroMeta}>{profile.city} · {profile.distanceKm ?? 0} km away</Text>
+            <Text style={styles.heroMeta}>{profile.city}{typeof profile.distanceKm === 'number' ? ` · ${profile.distanceKm} km away` : ''}</Text>
           </View>
         </View>
 
@@ -168,16 +187,20 @@ export const DetailScreen: React.FC = () => {
           )}
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>About</Text>
-          <Text style={styles.bio}>{profile.bio}</Text>
-        </View>
-
-        <View style={styles.section}>
-          <View style={styles.midPhotoWrap}>
-            <Image source={{ uri: midPhoto }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        {!!profile.bio && (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>About</Text>
+            <Text style={styles.bio}>{profile.bio}</Text>
           </View>
-        </View>
+        )}
+
+        {!!midPhoto && (
+          <View style={styles.section}>
+            <View style={styles.midPhotoWrap}>
+              <Image source={{ uri: midPhoto }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            </View>
+          </View>
+        )}
 
         {(profile.prompts || []).map((pr, i) => (
           <View key={i} style={styles.promptCard}>
@@ -197,37 +220,39 @@ export const DetailScreen: React.FC = () => {
           </View>
         </View>
 
-        <View style={styles.section}>
-          <View style={styles.midPhotoWrap}>
-            <Image source={{ uri: lowerPhoto }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        {!!lowerPhoto && (
+          <View style={styles.section}>
+            <View style={styles.midPhotoWrap}>
+              <Image source={{ uri: lowerPhoto }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            </View>
           </View>
-        </View>
+        )}
 
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>The details</Text>
           <View style={styles.factsCard}>
-            {facts.map(([k, v]) => (
-              <View key={k} style={styles.factRow}>
+            {facts.map(([k, v], i) => (
+              <View key={k} style={[styles.factRow, i === facts.length - 1 && { borderBottomWidth: 0 }]}>
                 <Text style={styles.factKey}>{k}</Text>
                 <Text style={styles.factValue}>{v}</Text>
               </View>
             ))}
-            <View style={[styles.factRow, { borderBottomWidth: 0 }]}>
-              <Text style={styles.factKey}>Work</Text>
-              <Text style={styles.factValue}>{profile.work}</Text>
-            </View>
           </View>
         </View>
 
-        <View style={styles.section}>
-          <TouchableOpacity style={styles.reportBtn} onPress={() => setSafetySheetOpen(true)} activeOpacity={0.85}>
-            <Text style={styles.reportText}>Block or report {profile.name}</Text>
-          </TouchableOpacity>
-        </View>
+        {!preview && (
+          <View style={styles.section}>
+            <TouchableOpacity style={styles.reportBtn} onPress={() => setSafetySheetOpen(true)} activeOpacity={0.85}>
+              <Text style={styles.reportText}>Block or report {profile.name}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         <View style={{ height: 96 }} />
       </ScrollView>
 
+      {!preview && (
+        <>
       <View style={styles.floatingBar}>
         <TouchableOpacity style={styles.passBtn} onPress={handleDetailPass} activeOpacity={0.85}>
           <Svg width={23} height={23} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={2.8} strokeLinecap="round">
@@ -251,7 +276,7 @@ export const DetailScreen: React.FC = () => {
         onSend={handleComplimentSend}
       />
 
-      {matchCelebrationFor === profile.id && (
+      {matchCelebrationFor === profile.userId && (
         <MatchCelebration profile={profile} onSendMessage={handleSendMessage} onKeepSwiping={handleKeepSwiping} />
       )}
 
@@ -262,12 +287,16 @@ export const DetailScreen: React.FC = () => {
         onBlock={handleBlock}
         onReport={handleReportReason}
       />
+        </>
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
+  errorBanner: { position: 'absolute', top: 48, left: 16, right: 16, zIndex: 20, backgroundColor: colors.error, borderRadius: 14, padding: 12 },
+  errorBannerText: { fontFamily: 'Nunito_700Bold', fontSize: 12.5, color: colors.white, textAlign: 'center' },
   scroll: { flex: 1 },
   scrollContent: { paddingBottom: 8 },
   hero: { height: 400, position: 'relative', backgroundColor: '#DCD6C6' },

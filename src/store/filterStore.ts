@@ -46,6 +46,9 @@ export const FILTER_DEFAULTS: DiscoveryFilters = {
 interface FilterStore {
   filters: DiscoveryFilters;
   toggle: (key: ArrayFilterKey, value: string, max?: number) => void;
+  setList: (key: ArrayFilterKey, values: string[]) => void;
+  setHeightRange: (min: number, max: number) => void;
+  setAgeRange: (min: number, max: number) => void;
   setHeightMin: (v: number) => void;
   setHeightMax: (v: number) => void;
   setAgeMin: (v: number) => void;
@@ -67,6 +70,11 @@ export const useFilterStore = create<FilterStore>()(
           const next = has ? current.filter((v) => v !== value) : [...current, value];
           return { filters: { ...state.filters, [key]: next } as DiscoveryFilters };
         }),
+
+      setList: (key, values) => set((state) => ({ filters: { ...state.filters, [key]: values } as DiscoveryFilters })),
+
+      setHeightRange: (min, max) => set((state) => ({ filters: { ...state.filters, heightMin: min, heightMax: max } })),
+      setAgeRange: (min, max) => set((state) => ({ filters: { ...state.filters, ageMin: min, ageMax: max } })),
 
       setHeightMin: (v) =>
         set((state) => ({ filters: { ...state.filters, heightMin: Math.min(v, state.filters.heightMax - 1) } })),

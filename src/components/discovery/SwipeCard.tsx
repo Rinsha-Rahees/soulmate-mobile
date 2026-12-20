@@ -19,6 +19,7 @@ import * as Haptics from 'expo-haptics';
 import Svg, { Polyline } from 'react-native-svg';
 import { colors, radius } from '@/theme';
 import { UserProfile } from '@/types';
+import { cmToFt } from '@/data/referenceData';
 import { BeliefBadge, MatchBadge } from './CardBadges';
 
 const SWIPE_THRESHOLD = 110;
@@ -98,7 +99,7 @@ export const SwipeCard: React.FC<SwipeCardProps> = ({ profile, onSwiped, onSeeFu
             )}
           </View>
           <Text style={styles.meta}>
-            {profile.city} · {profile.distanceKm ?? 0} km away · {(profile.heightCm / 30.48).toFixed(1)}′
+            {[profile.city, typeof profile.distanceKm === 'number' ? `${profile.distanceKm} km away` : '', cmToFt(profile.heightCm)].filter(Boolean).join(' · ')}
           </Text>
           {profile.interests.slice(0, 3).length > 0 && (
             <View style={styles.tagsRow}>

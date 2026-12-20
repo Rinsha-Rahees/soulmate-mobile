@@ -10,6 +10,7 @@
 // real error instead of leaving that tab blank.
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { colors } from '@/theme';
@@ -91,6 +92,20 @@ const ProfileIcon = ({ focused }: { focused: boolean }) => (
   </Svg>
 );
 
+const TAB_BAR_STYLE = {
+  backgroundColor: colors.paper,
+  borderTopColor: colors.line,
+  borderTopWidth: 1.5,
+  height: 60,
+  paddingBottom: 8,
+  paddingTop: 6,
+} as const;
+
+// Screens inside a tab's stack that take over the whole screen (the tab bar
+// is hidden while they're open) — a conversation needs the room, and the
+// keyboard would otherwise push the bar up above the input.
+const FULLSCREEN_ROUTES = ['Chat'];
+
 const AppNavigator: React.FC = () => {
   const currentUserId = useAuthStore((s) => s.session?.user?.id);
   // Drives the Likes tab's badge — same count LikesScreen itself renders,
@@ -102,14 +117,7 @@ const AppNavigator: React.FC = () => {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarStyle: {
-          backgroundColor: colors.paper,
-          borderTopColor: colors.line,
-          borderTopWidth: 1.5,
-          height: 60,
-          paddingBottom: 8,
-          paddingTop: 6,
-        },
+        tabBarStyle: TAB_BAR_STYLE,
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.mutedLight,
         tabBarLabelStyle: { fontFamily: 'Nunito_800ExtraBold', fontSize: 11, marginTop: 2 },
@@ -140,7 +148,13 @@ const AppNavigator: React.FC = () => {
       <Tab.Screen
         name="MatchesTab"
         component={MatchesStack}
-        options={{ tabBarLabel: 'Matches', tabBarIcon: MatchesIcon }}
+        options={({ route }) => ({
+          tabBarLabel: 'Matches',
+          tabBarIcon: MatchesIcon,
+          tabBarStyle: FULLSCREEN_ROUTES.includes(getFocusedRouteNameFromRoute(route) ?? '')
+            ? { display: 'none' }
+            : TAB_BAR_STYLE,
+        })}
       />
       <Tab.Screen
         name="ProfileTab"

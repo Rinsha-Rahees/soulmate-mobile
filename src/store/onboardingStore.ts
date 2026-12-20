@@ -7,6 +7,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OnboardingDraft } from '@/types';
 
 interface OnboardingStore extends OnboardingDraft {
+  /** Storage paths already saved to the profile when editing began. Photos not in this list were uploaded during this session and are safe to delete if dropped. */
+  savedPhotoPaths: string[];
   set: <K extends keyof OnboardingDraft>(key: K, value: OnboardingDraft[K]) => void;
   toggle: (key: keyof OnboardingDraft, value: string, max?: number) => void;
   goNext: () => void;
@@ -66,6 +68,7 @@ export const useOnboardingStore = create<OnboardingStore>()(
   persist(
     (set, get) => ({
       ...initialDraft,
+      savedPhotoPaths: [],
 
       set: (key, value) => set({ [key]: value } as Partial<OnboardingDraft>),
 
@@ -90,9 +93,10 @@ export const useOnboardingStore = create<OnboardingStore>()(
         set({ step: Math.max(floor, step - 1) });
       },
 
-      startEditing: (existing) => set({ ...existing, editing: true, step: 1 }),
+      startEditing: (existing) =>
+        set({ ...existing, editing: true, step: 1, savedPhotoPaths: (existing.photos || []).map((p) => p.path) }),
 
-      reset: () => set(initialDraft),
+      reset: () => set({ ...initialDraft, savedPhotoPaths: [] }),
     }),
     {
       name: 'onboarding-draft',

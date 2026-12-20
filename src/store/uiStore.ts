@@ -8,7 +8,10 @@ import { create } from 'zustand';
 interface UIStore {
   isFilterSheetOpen: boolean;
   isComplimentSheetOpen: boolean;
-  matchCelebrationFor: string | null; // profile id of the matched user, or null
+  matchCelebrationFor: string | null; // auth user id of the matched user, or null
+  /** auth user ids liked/passed this session — hides them instantly, before the discovery query refetches. */
+  swipedUserIds: Record<string, true>;
+  markSwiped: (userId: string) => void;
 
   openFilterSheet: () => void;
   closeFilterSheet: () => void;
@@ -22,7 +25,9 @@ export const useUIStore = create<UIStore>((set) => ({
   isFilterSheetOpen: false,
   isComplimentSheetOpen: false,
   matchCelebrationFor: null,
+  swipedUserIds: {},
 
+  markSwiped: (userId) => set((s) => ({ swipedUserIds: { ...s.swipedUserIds, [userId]: true } })),
   openFilterSheet: () => set({ isFilterSheetOpen: true }),
   closeFilterSheet: () => set({ isFilterSheetOpen: false }),
   openComplimentSheet: () => set({ isComplimentSheetOpen: true }),

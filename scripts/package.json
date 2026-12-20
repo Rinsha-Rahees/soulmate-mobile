@@ -1,0 +1,14 @@
+{
+  "name": "soulmate-seed-scripts",
+  "private": true,
+  "type": "module",
+  "description": "One-off data seeding scripts. Kept separate from the app so these large datasets are never bundled into it.",
+  "scripts": {
+    "seed:reference": "node seed-reference-data.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.38.0",
+    "country-state-city": "^3.2.1",
+    "iso-639-3": "^3.0.1"
+  }
+}

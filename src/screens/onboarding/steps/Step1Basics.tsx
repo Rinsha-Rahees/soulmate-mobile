@@ -49,8 +49,8 @@ export const Step1Basics: React.FC = () => {
               Name and date of birth are locked once your profile is live. Contact support to change them.
             </Text>
           </View>
-          <LockField label="Full name" value={draft.name || 'Ravi Menon'} />
-          <LockField label="Date of birth" value={`${draft.dobDay || '14'} / ${draft.dobMonth || '03'} / ${draft.dobYear || '1996'}`} />
+          <LockField label="Full name" value={draft.name || '—'} />
+          <LockField label="Date of birth" value={draft.dobYear ? `${draft.dobDay} / ${draft.dobMonth} / ${draft.dobYear}` : '—'} />
         </View>
       ) : (
         <View>

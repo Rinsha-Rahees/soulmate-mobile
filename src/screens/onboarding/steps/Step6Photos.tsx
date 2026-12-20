@@ -10,13 +10,35 @@ import { useAuthStore } from '@/store/authStore';
 import { uploadProfilePhoto, deleteProfilePhoto } from '@/services/imageUpload';
 import { ONBOARDING_PHOTO_MIN } from '@/utils/onboardingConstants';
 
+/** One filled slot. If the image can't load (e.g. its Storage file is gone), say so instead of showing a blank square. */
+const PhotoTile: React.FC<{ url: string }> = ({ url }) => {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <View style={[styles.image, styles.failedTile]}>
+        <Text style={styles.failedText}>Couldn't load this photo.{'\n'}Tap to replace it.</Text>
+      </View>
+    );
+  }
+  return <Image source={{ uri: url }} style={styles.image} onError={() => setFailed(true)} />;
+};
+
 export const Step6Photos: React.FC = () => {
   const draft = useOnboardingStore();
+  const savedPaths = useOnboardingStore((st) => st.savedPhotoPaths) ?? [];
   const userId = useAuthStore((s) => s.session?.user?.id);
   const [uploadingSlot, setUploadingSlot] = useState<number | null>(null);
   const [error, setError] = useState('');
 
   const photoAt = (position: number) => draft.photos.find((p) => p.position === position);
+
+  // A photo that's already saved to the profile must stay in Storage until
+  // "Save changes" succeeds — deleting it now would leave the saved profile
+  // pointing at a missing file if the user backs out. Only photos uploaded
+  // during this session (not yet saved anywhere) are removed immediately.
+  const discardIfUnsaved = async (path: string) => {
+    if (!savedPaths.includes(path)) await deleteProfilePhoto(path).catch(() => {});
+  };
 
   const pickPhoto = async (position: number) => {
     if (!userId) return;
@@ -38,16 +60,7 @@ export const Step6Photos: React.FC = () => {
     setUploadingSlot(position);
     try {
       const existing = photoAt(position);
-      if (existing) {
-        // Tapping an already-filled slot replaces it directly (no × first).
-        // uploadProfilePhoto re-uses the same deterministic Storage path for
-        // this position, so `upsert: true` normally overwrites the old file
-        // in place — but deleting it explicitly here first, the same way
-        // the × (remove) flow does, means the old object's removal doesn't
-        // silently depend on Storage's update-permission path behaving like
-        // an overwrite.
-        await deleteProfilePhoto(existing.path).catch(() => {});
-      }
+      if (existing) await discardIfUnsaved(existing.path);
       const uploaded = await uploadProfilePhoto(userId, result.assets[0].uri, position);
       const next = draft.photos.filter((p) => p.position !== position).concat(uploaded);
       draft.set('photos', next);
@@ -61,7 +74,7 @@ export const Step6Photos: React.FC = () => {
   const removePhoto = async (position: number) => {
     const existing = photoAt(position);
     if (!existing) return;
-    await deleteProfilePhoto(existing.path).catch(() => {});
+    await discardIfUnsaved(existing.path);
     draft.set('photos', draft.photos.filter((p) => p.position !== position));
   };
 
@@ -87,7 +100,7 @@ export const Step6Photos: React.FC = () => {
                 disabled={isUploading}
               >
                 {photo ? (
-                  <Image source={{ uri: photo.url }} style={styles.image} />
+                  <PhotoTile url={photo.url} />
                 ) : isUploading ? (
                   <ActivityIndicator color={colors.green} />
                 ) : (
@@ -119,6 +132,7 @@ export const Step6Photos: React.FC = () => {
         </Text>
       </View>
 
+      {!draft.editing && (
       <TouchableOpacity style={styles.agreeRow} activeOpacity={0.8} onPress={() => draft.set('agreedRules', !draft.agreedRules)}>
         <View style={[styles.checkbox, { backgroundColor: draft.agreedRules ? colors.yellow : colors.white }]}>
           {draft.agreedRules && (
@@ -131,6 +145,7 @@ export const Step6Photos: React.FC = () => {
           I agree to the <Text style={styles.link}>community rules</Text> — no proselytising, no outing anyone, no screenshots out of context.
         </Text>
       </TouchableOpacity>
+      )}
 
       {!!error && <Text style={styles.errorText}>{error}</Text>}
 
@@ -154,6 +169,8 @@ const styles = StyleSheet.create({
   },
   slotTouchable: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   image: { width: '100%', height: '100%' },
+  failedTile: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#F4F1E7', padding: 8 },
+  failedText: { fontFamily: 'Nunito_700Bold', fontSize: 11.5, lineHeight: 16, color: colors.error, textAlign: 'center' },
   addLabel: { fontFamily: 'Nunito_700Bold', fontSize: 12.5, color: colors.mutedLight },
   badge: {
     position: 'absolute',

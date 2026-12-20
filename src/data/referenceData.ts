@@ -28,15 +28,6 @@ export const DIALS: Array<[name: string, code: string, flag: string]> = [
   ['Switzerland', '+41', '🇨🇭'],
 ];
 
-export const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Pune', 'Hyderabad', 'Chennai', 'Kerala'];
-
-export const TONGUES = [
-  'English', 'Hindi', 'Kannada', 'Tamil', 'Telugu', 'Marathi',
-  'Malayalam', 'Bengali', 'Gujarati', 'Punjabi', 'Urdu', 'Odia', 'Assamese',
-];
-
-export const LANGUAGES = ['English', 'Hindi', 'Kannada', 'Tamil', 'Telugu', 'Marathi', 'Bengali', 'Spanish', 'French'];
-
 export const INTERESTS = [
   'Gym', 'Reading', 'Music', 'Sports', 'Travel', 'Cooking', 'Hiking', 'Astronomy',
   'Film', 'Art', 'Chess', 'Podcasts', 'Photography', 'Running', 'Board games',

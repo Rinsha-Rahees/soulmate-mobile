@@ -46,6 +46,7 @@ export async function submitProfile(
     };
 
     const isEditing = draft.editing;
+    if (isEditing) (row as Record<string, unknown>).updated_at = new Date().toISOString();
 
     const { data: profileRow, error: profileError } = isEditing
       ? await supabase.from('profiles').update(row).eq('user_id', userId).select().single()
@@ -53,6 +54,14 @@ export async function submitProfile(
 
     if (profileError) {
       return { data: null, error: profileError.message, success: false };
+    }
+
+    // Remember which Storage files the profile pointed at before this save, so
+    // the ones that were replaced or removed can be deleted once it succeeds.
+    let previousPaths: string[] = [];
+    if (isEditing) {
+      const { data: prevRows } = await supabase.from('profile_photos').select('path').eq('profile_id', profileRow.id);
+      previousPaths = (prevRows || []).map((r: { path: string }) => r.path);
     }
 
     // Photo metadata: upsert one row per position (files were already
@@ -88,6 +97,16 @@ export async function submitProfile(
           : await staleQuery;
       if (staleError) {
         return { data: null, error: staleError.message, success: false };
+      }
+    }
+
+    // Everything is saved — now it's safe to delete the files this save replaced.
+    if (isEditing) {
+      const keep = new Set(draft.photos.map((p) => p.path));
+      const orphaned = previousPaths.filter((p) => !keep.has(p));
+      if (orphaned.length > 0) {
+        const { error: cleanupError } = await supabase.storage.from('profile-photos').remove(orphaned);
+        if (cleanupError) console.warn('Could not remove replaced photos from Storage:', cleanupError.message);
       }
     }
 
