@@ -167,7 +167,7 @@ async function ensureMicPermission(): Promise<boolean> {
   if (Platform.OS !== 'android') return true; // iOS prompts on getUserMedia
   const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO, {
     title: 'Microphone access',
-    message: 'SoulMate needs your microphone so your match can hear you on voice calls.',
+    message: 'Godless Duo needs your microphone so your match can hear you on voice calls.',
     buttonPositive: 'Allow',
     buttonNegative: 'Not now',
   });

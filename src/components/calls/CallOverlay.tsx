@@ -104,7 +104,7 @@ export const CallOverlay: React.FC = () => {
     <Modal visible={visible} animationType="fade" transparent={false} statusBarTranslucent onRequestClose={() => { /* back button intentionally does not drop a call */ }}>
       <View style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 32 }]}>
         <View style={styles.top}>
-          <Text style={styles.kicker}>SoulMate voice call</Text>
+          <Text style={styles.kicker}>Godless Duo voice call</Text>
           <View style={styles.avatar}>
             {peer?.photoUrl ? (
               <Image source={{ uri: peer.photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />

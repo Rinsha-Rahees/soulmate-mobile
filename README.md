@@ -1,4 +1,4 @@
-# 🤍 SoulMate - Secular Connect Dating App
+# 🤍 Godless Duo - Secular Connect Dating App
 
 A modern, scalable dating platform built with React Native, Supabase, and TypeScript. Designed for atheists, agnostics, and non-religious individuals to connect for dating, friendships, and community engagement.
 

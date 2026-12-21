@@ -1,0 +1,346 @@
+{
+  "appName": "Godless Duo",
+  "brandName": "Godless Duo",
+  "lastUpdated": "21 December 2026",
+  "business": {
+    "name": "GODLESS DUO",
+    "registrationNumber": "UDYAM-KL-08-0124764",
+    "classification": "Micro enterprise — Services",
+    "location": "Kozhikode, Kerala, India",
+    "supportEmail": "support@godlessduo.com",
+    "supportPhone": "+91 62354 89671",
+    "website": "https://godlessduo.com"
+  },
+  "pages": [
+    {
+      "slug": "about",
+      "label": "About us",
+      "title": "About Godless Duo",
+      "intro": "A startup creating meaningful connections for the non-believer community.",
+      "sections": [
+        {
+          "heading": "Who we are",
+          "paragraphs": [
+            "Godless Duo is a startup based in Kozhikode, Kerala, India. We are building a dating and connection platform for atheists, agnostics, secular and non-religious adults."
+          ]
+        },
+        {
+          "heading": "Our purpose",
+          "paragraphs": [
+            "We want to create a welcoming space where non-believers can meet like-minded people, share perspectives and explore meaningful relationships with respect and mutual consent. Our community values freedom of belief, privacy and genuine human connection."
+          ]
+        },
+        {
+          "heading": "Our beta",
+          "paragraphs": [
+            "Godless Duo is currently in its free testing phase. We are improving the experience through feedback from our community."
+          ]
+        }
+      ],
+      "showBusinessDetails": true
+    },
+    {
+      "slug": "contact",
+      "label": "Contact us",
+      "title": "Contact us",
+      "intro": "Contact Godless Duo for help with your account, safety or the beta experience.",
+      "sections": [
+        {
+          "heading": "Customer support",
+          "paragraphs": [
+            "Call +91 62354 89671 or email support@godlessduo.com for account assistance, technical problems, questions about the beta, privacy requests or feedback. Include the email associated with your account where relevant, and describe the issue so we can assist you."
+          ]
+        },
+        {
+          "heading": "Safety and complaints",
+          "paragraphs": [
+            "Use the reporting or blocking options inside Godless Duo to raise concerns about another user. You can also contact our support team for safety concerns, account issues or complaints. Please avoid including passwords, one-time codes or payment information in your message."
+          ]
+        }
+      ],
+      "showBusinessDetails": true,
+      "action": {
+        "label": "Email customer support",
+        "href": "mailto:support@godlessduo.com"
+      }
+    },
+    {
+      "slug": "privacy",
+      "label": "Privacy policy",
+      "title": "Privacy Policy",
+      "intro": "This policy explains how GODLESS DUO handles personal information when you use Godless Duo on the website godlessduo.com or through its mobile application.",
+      "sections": [
+        {
+          "heading": "Information we collect",
+          "paragraphs": [
+            "We collect the information you provide when creating and using your account, including your email address, authentication identifiers, profile information, preferences and communications."
+          ],
+          "items": [
+            "Account details, including your email address and account identifier. If you choose Google sign-in, our authentication service receives information needed to authenticate your Google account.",
+            "Profile details, including name, date of birth, gender, whom you want to meet, country and city, height, belief and family-belief information, relationship preferences, languages, education, work, political views, family details, lifestyle information, income range if supplied, interests, biography, prompts and profile photos.",
+            "Activity within the service, including likes, passes, matches, messages, read receipts, typing indicators, filters, blocks and reports.",
+            "Photos you choose to upload, including optional selfie submissions if you use the beta verification feature.",
+            "Technical information needed to deliver and secure the service, such as connection details, device or browser information and service logs."
+          ]
+        },
+        {
+          "heading": "How information is used",
+          "items": [
+            "Authenticate your account and maintain your session across visits.",
+            "Create and display your profile, recommend profiles, apply your chosen discovery filters and enable matching and communication.",
+            "Provide account support, investigate reports, respond to safety concerns and protect the service from abuse.",
+            "Maintain and improve the service during testing and diagnose technical problems."
+          ]
+        },
+        {
+          "heading": "Profile visibility and sensitive information",
+          "paragraphs": [
+            "Godless Duo is a dating service. Eligible users may see the profile information, photos, beliefs, interests and other profile fields you choose to share. Your age is displayed based on your date of birth. Your email address, precise birth date and income range are intended for account and preference functions and are excluded from the displayed profile details. Income filters can reveal that a profile matches a selected range.",
+            "Messages are available to the participants in a conversation. Safety complaints and support requests may be reviewed by authorised personnel handling the matter. Please consider the information you include in profiles and conversations, especially information about your beliefs, identity or location.",
+            "The optional beta selfie feature stores a submitted photo separately from profile photos. Its present implementation is a test flow, and any beta verification badge does not constitute independent identity verification. Selfies are not automatically deleted by the current beta workflow."
+          ]
+        },
+        {
+          "heading": "Service providers and sharing",
+          "paragraphs": [
+            "We use service providers to deliver and maintain Godless Duo. Supabase provides authentication, database, file storage and realtime communication. Resend delivers authentication emails. Google supports Google sign-in when selected by a user. Cloudflare may process website requests for hosting, DNS, security and delivery. Our email service handles support correspondence.",
+            "These providers process information necessary to provide their services to us. Information may also be disclosed where required by law or for the investigation of abuse, fraud or safety incidents. We do not currently operate a service for selling members' personal information or a paid advertising network."
+          ]
+        },
+        {
+          "heading": "Device permissions and local storage",
+          "paragraphs": [
+            "We use the photo library when you choose a profile photo, and camera access when you choose to submit a selfie. The application may request microphone access for native voice calling if that feature is enabled in a future release. The current discovery experience uses the country and city you select.",
+            "Your browser or device stores session information, profile drafts and preferences to keep you signed in and continue your experience. You can sign out of your account and manage local site or app data through your browser or device settings."
+          ]
+        },
+        {
+          "heading": "Security, retention and deletion",
+          "paragraphs": [
+            "We use encrypted network connections and database and storage access controls as part of our service. We keep account and profile information while your account is active and as required to operate the beta.",
+            "You can ask us to correct, update or delete your account and associated information. Account and data deletion requests are handled by support. Information may be retained for legitimate safety, fraud prevention, backup or legal reasons where applicable. We will communicate any relevant retention when we respond to a request."
+          ]
+        },
+        {
+          "heading": "Your choices and rights",
+          "paragraphs": [
+            "Godless Duo is intended for adults aged 18 and over. You can edit available profile fields, sign out, manage your device permissions or request access, correction or deletion of your personal data.",
+            "For a privacy enquiry, a request to withdraw consent, account deletion or a complaint about how your information is handled, contact support@godlessduo.com. We may need to confirm your account ownership before acting on a request."
+          ]
+        },
+        {
+          "heading": "Payments and updates",
+          "paragraphs": [
+            "The current beta is free. Godless Duo does not collect card details or payment credentials for purchases at this stage. If paid services are introduced, this policy will be updated to explain how relevant payment information is processed and shared before payments are offered.",
+            "We will update this policy as the service develops and communicate material changes to users."
+          ]
+        }
+      ],
+      "action": {
+        "label": "Contact privacy support",
+        "href": "mailto:support@godlessduo.com?subject=Godless%20Duo%20privacy%20request"
+      }
+    },
+    {
+      "slug": "terms",
+      "label": "Terms & conditions",
+      "title": "Terms and Conditions",
+      "intro": "These terms apply to the Godless Duo website and mobile dating service, operated by the registered enterprise GODLESS DUO.",
+      "sections": [
+        {
+          "heading": "Eligibility and accounts",
+          "paragraphs": [
+            "You must be at least 18 years old to create an account or use Godless Duo. By continuing to use the service, you agree to these terms and the Community Guidelines. Read the Privacy Policy to understand how your information is handled.",
+            "Provide accurate account and profile information, use your own identity and keep your sign-in details secure. You are responsible for the activity you initiate through your account."
+          ]
+        },
+        {
+          "heading": "Acceptable use",
+          "paragraphs": [
+            "Godless Duo supports consensual connections and respectful communication among adults. Users must follow the Community Guidelines and applicable law.",
+            "Do not impersonate another person, harass or threaten members, expose their private information or beliefs without consent, post unlawful or exploitative material, solicit money from members through deception, or offer paid sexual or escort services."
+          ]
+        },
+        {
+          "heading": "Your content",
+          "paragraphs": [
+            "You retain ownership of the original content you upload. By providing it, you allow GODLESS DUO to store, process and display it as necessary to operate the service and respond to safety concerns. Only upload images and content that you have the right and consent to share."
+          ]
+        },
+        {
+          "heading": "Matches, interactions and safety",
+          "paragraphs": [
+            "Godless Duo enables people to discover profiles, communicate and make their own decisions about relationships. We do not guarantee a match, a relationship, compatibility or the accuracy of information supplied by another member.",
+            "Use your own judgement when communicating or meeting someone. Use the block and report tools when needed. The beta verification workflow does not independently establish a person's identity."
+          ]
+        },
+        {
+          "heading": "Beta availability and membership",
+          "paragraphs": [
+            "Godless Duo is currently offered free of charge during its testing phase. Features may change, be interrupted or be withdrawn as we test and improve the service.",
+            "Any future paid membership or feature will have its price, duration, renewal conditions, cancellation rights and refund terms disclosed before purchase. You will not be charged for a future paid service without your agreement."
+          ]
+        },
+        {
+          "heading": "Account restrictions and deletion",
+          "paragraphs": [
+            "We may review, restrict or suspend access for violations of these terms, safety concerns, unlawful conduct or misuse of the platform. You can contact support@godlessduo.com about an account restriction or request deletion via the Account Deletion page."
+          ]
+        },
+        {
+          "heading": "Applicable law and contact",
+          "paragraphs": [
+            "GODLESS DUO operates from Kerala, India. These terms are subject to applicable Indian law and preserve rights that users have under applicable consumer protection and privacy laws.",
+            "For questions or complaints, contact support@godlessduo.com. We may update these terms when the service changes and will communicate material updates."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "pricing",
+      "label": "Pricing",
+      "title": "Pricing and Membership",
+      "intro": "Free during beta.",
+      "sections": [
+        {
+          "heading": "Current membership",
+          "paragraphs": [
+            "You can create a Godless Duo account and use the features currently available in the beta without paying a membership fee. There are currently no paid subscriptions, recurring charges or purchasable credits."
+          ]
+        },
+        {
+          "heading": "Future paid features",
+          "paragraphs": [
+            "If we introduce premium features or subscriptions, we will display the price, what is included, the billing period, renewal information and applicable cancellation and refund conditions before you decide to purchase."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "refund-policy",
+      "label": "Refund & cancellation",
+      "title": "Cancellation and Refund Policy",
+      "intro": "Information about the current free beta and future paid services.",
+      "sections": [
+        {
+          "heading": "Current beta",
+          "paragraphs": [
+            "Godless Duo is currently free to use. GODLESS DUO has not introduced paid subscriptions or in-app purchases, so there are currently no subscription charges to cancel or refund."
+          ]
+        },
+        {
+          "heading": "When paid services become available",
+          "paragraphs": [
+            "Before accepting payments, we will publish the applicable cancellation procedure, refund eligibility, refund request process and processing timelines. Any auto-renewal conditions will be disclosed before a subscription purchase. Applicable consumer rights will continue to apply."
+          ]
+        },
+        {
+          "heading": "Contact",
+          "paragraphs": [
+            "If you believe a payment or charge is incorrectly associated with Godless Duo, contact support@godlessduo.com so we can investigate."
+          ]
+        }
+      ],
+      "action": {
+        "label": "Contact support",
+        "href": "mailto:support@godlessduo.com?subject=Godless%20Duo%20billing%20enquiry"
+      }
+    },
+    {
+      "slug": "delivery-policy",
+      "label": "Digital delivery",
+      "title": "Digital Delivery Policy",
+      "intro": "Godless Duo is a digital service available on the web and compatible mobile devices.",
+      "sections": [
+        {
+          "heading": "Access to the service",
+          "paragraphs": [
+            "Godless Duo is available through godlessduo.com and compatible mobile devices. Access to account-based features is provided after sign-in and completion of the required onboarding steps, subject to service availability."
+          ]
+        },
+        {
+          "heading": "Digital services and future purchases",
+          "paragraphs": [
+            "All current Godless Duo services are delivered digitally. There are no physical goods, shipping fees or physical deliveries associated with the beta.",
+            "If paid digital features are introduced, their activation terms and access duration will be specified before payment. Contact support@godlessduo.com if you are having difficulties accessing the service."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "community-guidelines",
+      "label": "Community guidelines",
+      "title": "Community Guidelines",
+      "intro": "Help us build a respectful and welcoming community for non-believers and like-minded adults.",
+      "sections": [
+        {
+          "heading": "Respect and consent",
+          "items": [
+            "Treat people with dignity, regardless of religion, lack of religion, gender, sexual orientation or background.",
+            "Respect personal boundaries and a person's choice to stop communicating.",
+            "Avoid unsolicited proselytising, pressure to adopt or reject a belief, harassment or hateful conduct."
+          ]
+        },
+        {
+          "heading": "Privacy and authenticity",
+          "items": [
+            "Use your own identity and genuine profile information. Godless Duo is for people aged 18 and over.",
+            "Only share photos and information you have permission to use.",
+            "Do not reveal another person's beliefs, identity, address, messages or profile without their consent. Do not share screenshots or conversations to shame, expose or harm another member."
+          ]
+        },
+        {
+          "heading": "Prohibited behaviour",
+          "items": [
+            "Threats, stalking, exploitation, hate speech, coercion, sexual harassment or unsolicited explicit content.",
+            "Fake profiles, scams, requests for money through deception, spam, impersonation or unauthorised commercial solicitation.",
+            "Illegal activity, sexual exploitation of minors or offering paid sexual or escort services."
+          ]
+        },
+        {
+          "heading": "Dating safely",
+          "paragraphs": [
+            "Take your time when getting to know someone. Arrange initial meetings in a public place, tell someone you trust about your plans and avoid sharing financial information, one-time codes or sensitive personal details. A beta verification badge is not a guarantee of identity or safety."
+          ]
+        },
+        {
+          "heading": "Reporting and enforcement",
+          "paragraphs": [
+            "Use the report and block controls in Godless Duo or contact support@godlessduo.com to report a concern. We may review content and restrict accounts that breach these guidelines."
+          ]
+        }
+      ],
+      "action": {
+        "label": "Contact the safety team",
+        "href": "mailto:support@godlessduo.com?subject=Godless%20Duo%20safety%20report"
+      }
+    },
+    {
+      "slug": "delete-account",
+      "label": "Account deletion",
+      "title": "Request Account Deletion",
+      "intro": "You can request deletion of your Godless Duo account and associated personal data.",
+      "sections": [
+        {
+          "heading": "How to request deletion",
+          "items": [
+            "Email support@godlessduo.com from the email address associated with your Godless Duo account, if you still have access to it.",
+            "Use the subject “Godless Duo account deletion request” and include your registered email address and a clear request to delete your account and associated data.",
+            "Our support team will confirm ownership and respond to your request. If you cannot access the registered email address, explain that in your message so we can help with verification."
+          ]
+        },
+        {
+          "heading": "What happens to your information",
+          "paragraphs": [
+            "Once an account deletion request is verified, we will process deletion of the account and associated profile information, photos, preferences and related personal data. Where information needs to be retained for a legitimate safety, fraud prevention or legal reason, we will explain that retention when responding.",
+            "Deletion in the current beta is handled manually by support. Signing out or uninstalling the app alone will not remove the account. Please never send your password or one-time authentication code."
+          ]
+        }
+      ],
+      "action": {
+        "label": "Request account deletion by email",
+        "href": "mailto:support@godlessduo.com?subject=Godless%20Duo%20account%20deletion%20request&body=I%20request%20deletion%20of%20my%20Godless%20Duo%20account%20and%20associated%20personal%20data.%0A%0ARegistered%20email%3A%20"
+      }
+    }
+  ]
+}

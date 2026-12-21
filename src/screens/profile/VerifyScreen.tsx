@@ -77,8 +77,9 @@ export const VerifyScreen: React.FC = () => {
     try {
       await uploadVerificationSelfie(currentUserId, result.assets[0].uri);
     } catch {
-      // The selfie is best-effort evidence, not the check itself — a failed
-      // upload shouldn't block the (already-simulated) verification result.
+      setStep('pose');
+      setError('Could not upload the selfie. Please try again.');
+      return;
     }
 
     timerRef.current = setTimeout(async () => {
@@ -103,8 +104,8 @@ export const VerifyScreen: React.FC = () => {
 
       {step === 'pose' && (
         <View style={styles.stepFill}>
-          <Text style={styles.title}>Prove it's you</Text>
-          <Text style={styles.subtitle}>Take a selfie. We match it to your photos, then delete it. It is never shown on your profile.</Text>
+          <Text style={styles.title}>Beta selfie check</Text>
+          <Text style={styles.subtitle}>Submit a selfie to test the verification workflow. It is stored separately from your profile photos. Independent identity verification and automatic selfie deletion are still in development.</Text>
           <View style={styles.frame}>
             <View style={styles.faceCircle}>
               <FaceOutlineIcon />
@@ -121,8 +122,8 @@ export const VerifyScreen: React.FC = () => {
       {step === 'checking' && (
         <View style={[styles.stepFill, styles.centered]}>
           <ActivityIndicator size="large" color={colors.yellow} />
-          <Text style={[styles.title, styles.centeredText, { marginTop: 18 }]}>Checking the match</Text>
-          <Text style={[styles.subtitle, styles.centeredText]}>Usually under a minute. You can keep swiping while we do it.</Text>
+          <Text style={[styles.title, styles.centeredText, { marginTop: 18 }]}>Completing the beta check</Text>
+          <Text style={[styles.subtitle, styles.centeredText]}>Your selfie has been submitted. We are testing the badge workflow.</Text>
         </View>
       )}
 
@@ -131,8 +132,8 @@ export const VerifyScreen: React.FC = () => {
           <View style={styles.successBadge}>
             <CheckIcon />
           </View>
-          <Text style={[styles.title, styles.centeredText, { marginTop: 18 }]}>You're verified</Text>
-          <Text style={[styles.subtitle, styles.centeredText]}>The badge now sits next to your name. Selfie deleted.</Text>
+          <Text style={[styles.title, styles.centeredText, { marginTop: 18 }]}>Beta check completed</Text>
+          <Text style={[styles.subtitle, styles.centeredText]}>Your test badge is visible on your profile. You can contact support to request selfie deletion.</Text>
           <Button label="Back to profile" onPress={handleDone} variant="secondary" size="lg" fullWidth style={{ marginTop: 20 }} />
         </View>
       )}

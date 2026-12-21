@@ -1,4 +1,4 @@
-# SoulMate — Phase 1 Complete
+# Godless Duo — Phase 1 Complete
 
 Phase 1 per the agreed build order — **Auth (OTP) → Onboarding → Home/Discover (basic swipe)** — is implemented end to end, matching `SoulMate.dc.html` screen-for-screen (colors, copy, fields, layout).
 

@@ -78,7 +78,7 @@ export const BlockReportSheet: React.FC<BlockReportSheetProps> = ({ visible, nam
         {mode === 'blocked' && (
           <>
             <Text style={styles.title}>{name} is blocked</Text>
-            <Text style={styles.subtitle}>You won't see each other on SoulMate anymore.</Text>
+            <Text style={styles.subtitle}>You won't see each other on Godless Duo anymore.</Text>
             <View style={{ marginTop: 14 }}>
               <Button label="Done" onPress={handleClose} variant="secondary" size="lg" fullWidth />
             </View>

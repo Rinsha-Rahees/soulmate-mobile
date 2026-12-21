@@ -10,6 +10,7 @@ import { useAuthStore } from '@/store/authStore';
 import { uploadProfilePhoto, deleteProfilePhoto } from '@/services/imageUpload';
 import { getProfilePhotoUrls } from '@/services/profilePhotoUrls';
 import { ONBOARDING_PHOTO_MIN } from '@/utils/onboardingConstants';
+import { PublicPageLinks } from '@/components/common/PublicPageLinks';
 
 /** One filled slot. If the image can't load (e.g. its Storage file is gone), say so instead of showing a blank square. */
 const PhotoTile: React.FC<{ url: string }> = ({ url }) => {
@@ -152,6 +153,7 @@ export const Step6Photos: React.FC = () => {
       </View>
 
       {!draft.editing && (
+      <View>
       <TouchableOpacity style={styles.agreeRow} activeOpacity={0.8} onPress={() => draft.set('agreedRules', !draft.agreedRules)}>
         <View style={[styles.checkbox, { backgroundColor: draft.agreedRules ? colors.yellow : colors.white }]}>
           {draft.agreedRules && (
@@ -161,9 +163,13 @@ export const Step6Photos: React.FC = () => {
           )}
         </View>
         <Text style={styles.agreeText}>
-          I agree to the <Text style={styles.link}>community rules</Text> — no proselytising, no outing anyone, no screenshots out of context.
+          I confirm I am 18 or older and agree to the Terms and Conditions and Community Guidelines.
         </Text>
       </TouchableOpacity>
+      <View style={{ marginTop: 10 }}>
+        <PublicPageLinks slugs={['terms', 'privacy', 'community-guidelines']} />
+      </View>
+      </View>
       )}
 
       {!!error && <Text style={styles.errorText}>{error}</Text>}

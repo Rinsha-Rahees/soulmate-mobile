@@ -115,7 +115,7 @@ const RootNavigator: React.FC = () => {
 
   return (
     <>
-    <NavigationContainer>
+    <NavigationContainer documentTitle={{ formatter: () => 'Godless Duo' }}>
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
         {!hasCompletedOnboarding ? (
           <Stack.Screen name="Auth" component={AuthNavigator} options={{ animation: 'none' }} />

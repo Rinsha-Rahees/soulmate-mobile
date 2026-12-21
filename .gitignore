@@ -22,6 +22,16 @@ package-lock.json
 # Build
 dist/
 build/
+/public/about/
+/public/contact/
+/public/privacy/
+/public/terms/
+/public/pricing/
+/public/refund-policy/
+/public/delivery-policy/
+/public/community-guidelines/
+/public/delete-account/
+/public/legal-assets/
 .expo/
 .expo-shared/
 .eas/

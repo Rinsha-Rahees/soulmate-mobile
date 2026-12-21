@@ -1,4 +1,4 @@
-# SoulMate web beta — godlessduo.com
+# Godless Duo web beta — godlessduo.com
 
 The web application is built from the same Expo source as the Android and iOS applications. All clients use the existing Supabase project and the existing `profiles.user_id` relationship to Supabase Auth. Google and email OTP use that same identity. A new user completes the existing onboarding flow, while a returning user opens the saved profile. Supabase links verified identities sharing the same email address automatically.
 
@@ -120,6 +120,28 @@ To install the web app, open `https://godlessduo.com` in Android Chrome and choo
 
 ## Existing beta limitations
 
-The current selfie verification flow simulates verification and can set a verified badge without an independent identity check. It also does not yet implement the selfie deletion described in its screen. A genuine review process and accurate retention behavior are still needed before treating these badges as trustworthy in a public dating service.
+The current selfie verification flow simulates verification and can set a test badge without an independent identity check. The screen and privacy policy identify this as a beta workflow. Automatic selfie deletion and a genuine review process are still needed before treating these badges as trustworthy in a public dating service.
 
 The migration must be executed in the actual Supabase project and live Google authentication must be tested using your configured OAuth client. Local verification uses simulated database identities and OAuth responses. Test the installed web app in both Android Chrome and iPhone Safari on real devices before inviting public users.
+
+## Public business and policy pages
+
+The web build generates accessible, login-free pages from `src/content/publicPages.json`. Review the business contact details, the privacy disclosures and the current free-beta payment policies before deploying. The same content is accessible in the native app through Help & legal and onboarding.
+
+| Page | Public URL |
+| --- | --- |
+| About us | `https://godlessduo.com/about/` |
+| Contact us | `https://godlessduo.com/contact/` |
+| Privacy | `https://godlessduo.com/privacy/` |
+| Terms and conditions | `https://godlessduo.com/terms/` |
+| Pricing | `https://godlessduo.com/pricing/` |
+| Cancellation and refunds | `https://godlessduo.com/refund-policy/` |
+| Digital delivery | `https://godlessduo.com/delivery-policy/` |
+| Community guidelines | `https://godlessduo.com/community-guidelines/` |
+| Account deletion | `https://godlessduo.com/delete-account/` |
+
+The account deletion page opens an email request to the support mailbox. During the beta, the operator must verify each requester's account ownership and handle the request manually. For an approved deletion, identify the correct user UUID in Supabase Authentication, remove that user's files from the profile-photos and verification-selfies buckets via the Storage dashboard or API, then permanently delete the confirmed Auth user using the Authentication dashboard. The schema's user foreign keys cascade to related profile, swipe, match, conversation and message records. Review any legitimate safety or legal retention requirements, ensure associated data and support records are handled appropriately, and inform the user when processing is complete. Outstanding access tokens can remain usable until expiration, so take this into account when confirming completion.
+
+References — [Supabase user deletion](https://supabase.com/docs/guides/auth/managing-user-data#deleting-users), [Storage object deletion](https://supabase.com/docs/guides/storage/management/delete-objects), [Google Play user data requirements](https://support.google.com/googleplay/android-developer/answer/10144311).
+
+Before paid memberships are offered, confirm that the selected payment provider accepts the actual dating and matchmaking business model, decide final prices and renewal conditions, and publish the actual cancellation, refund and delivery timelines. The beta policy pages describe the present free service.

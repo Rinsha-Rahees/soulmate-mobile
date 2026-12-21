@@ -11,6 +11,7 @@ import { colors, radius } from '@/theme';
 import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 import { cmToFt } from '@/data/referenceData';
 import { Button } from '@/components/common/Button';
+import { BrandMark } from '@/components/common/BrandMark';
 import { useAuthStore } from '@/store/authStore';
 import { useUIStore } from '@/store/uiStore';
 import { useDiscoveryQueue } from '@/hooks/useDiscoveryQueue';
@@ -150,7 +151,14 @@ export const DiscoverScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <View style={[styles.header, isDesktop && styles.desktopHeader]}>
-        <Text style={[styles.logo, isDesktop && styles.desktopTitle]}>{isDesktop ? 'Discover' : 'SoulMate'}</Text>
+        {isDesktop ? (
+          <Text style={[styles.logo, styles.desktopTitle]}>Discover</Text>
+        ) : (
+          <View style={styles.brandLogo}>
+            <BrandMark size={30} />
+            <Text style={[styles.logo, styles.mobileBrandName]} numberOfLines={1} adjustsFontSizeToFit>Godless Duo</Text>
+          </View>
+        )}
         <View style={styles.segment}>
           <TouchableOpacity
             style={[styles.segmentBtn, isDesktop && styles.desktopSegmentBtn, viewMode === 'stack' && styles.segmentBtnActive]}
@@ -288,7 +296,9 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 8,
   },
-  logo: { fontFamily: 'Nunito_900Black', fontSize: 21, letterSpacing: -0.6, color: colors.green, marginRight: 'auto' },
+  logo: { fontFamily: 'Nunito_900Black', fontSize: 21, letterSpacing: -0.6, color: colors.green, marginRight: 'auto', flexShrink: 1 },
+  brandLogo: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  mobileBrandName: { fontSize: 19, marginRight: 0 },
   desktopHeader: { paddingHorizontal: 32, paddingTop: 26, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: colors.line },
   desktopTitle: { fontSize: 30, color: colors.ink, flexShrink: 1 },
   desktopSegmentBtn: { flexDirection: 'row', width: 'auto', paddingHorizontal: 14, height: 34, gap: 7 },

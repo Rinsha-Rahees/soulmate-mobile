@@ -8,10 +8,13 @@ import { TextInput } from '@/components/common/TextInput';
 import { ChipGroup } from '@/components/common/ChipGroup';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { GENDERS, GENDER_PREFS } from '@/data/referenceData';
+import { getAgeFromDateParts } from '@/utils/onboardingValidation';
 
-const calcAgeLine = (y: string): string => {
-  if (y && y.length === 4) {
-    const age = Math.max(18, new Date().getFullYear() - parseInt(y, 10));
+const calcAgeLine = (year: string, month: string, day: string): string => {
+  if (year.length === 4 && month && day) {
+    const age = getAgeFromDateParts(year, month, day);
+    if (age === null) return 'Enter a valid date of birth';
+    if (age < 18) return 'You must be at least 18 years old to join';
     return `You will show as ${age}`;
   }
   return 'Age is calculated from this and shown on your profile';
@@ -67,7 +70,7 @@ export const Step1Basics: React.FC = () => {
               <TextInput value={draft.dobYear} onChangeText={(v) => draft.set('dobYear', v.replace(/\D/g, '').slice(0, 4))} placeholder="YYYY" keyboardType="number-pad" style={styles.dobInput} />
             </View>
           </View>
-          <Text style={styles.helper}>{calcAgeLine(draft.dobYear)}</Text>
+          <Text style={styles.helper}>{calcAgeLine(draft.dobYear, draft.dobMonth, draft.dobDay)}</Text>
         </View>
       )}
 

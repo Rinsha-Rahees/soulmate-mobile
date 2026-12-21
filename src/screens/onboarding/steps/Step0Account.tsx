@@ -12,6 +12,8 @@ import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'rea
 import Svg, { Path } from 'react-native-svg';
 import { colors, typography, radius } from '@/theme';
 import { TextInput } from '@/components/common/TextInput';
+import { BrandMark } from '@/components/common/BrandMark';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 // import { DialCodeSheet } from '@/components/onboarding/DialCodeSheet'; // phone-OTP only
 import { useOnboardingStore } from '@/store/onboardingStore';
 // import { DIALS } from '@/data/referenceData'; // phone-OTP only
@@ -20,6 +22,7 @@ import { useAuthStore } from '@/store/authStore';
 
 export const Step0Account: React.FC<{ busy?: boolean; onGoogleBusy?: (busy: boolean) => void }> = ({ busy, onGoogleBusy }) => {
   const draft = useOnboardingStore();
+  const { isDesktop } = useResponsiveLayout();
   // const [showDial, setShowDial] = useState(false); // phone-OTP only
   const [sending, setSending] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -78,6 +81,12 @@ export const Step0Account: React.FC<{ busy?: boolean; onGoogleBusy?: (busy: bool
 
   return (
     <View>
+      {!isDesktop && (
+        <View style={styles.brandHeader}>
+          <BrandMark size={36} />
+          <Text style={styles.brandName}>Godless Duo</Text>
+        </View>
+      )}
       <Text style={typography.sizes.eyebrow}>Account</Text>
       <Text style={[typography.sizes.h1, styles.title]}>Let's get you started</Text>
       <Text style={[typography.sizes.bodyMedium, styles.subtitle]}>
@@ -185,6 +194,8 @@ export const Step0Account: React.FC<{ busy?: boolean; onGoogleBusy?: (busy: bool
 };
 
 const styles = StyleSheet.create({
+  brandHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18 },
+  brandName: { fontFamily: 'Nunito_900Black', fontSize: 23, color: colors.green, letterSpacing: -0.6 },
   title: { marginTop: 8, marginBottom: 6 },
   subtitle: { marginBottom: 20 },
   googleBtn: {

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "SoulMate",
+    "name": "Godless Duo",
     "slug": "soulmate",
     "version": "0.1.0",
     "scheme": "soulmate",
@@ -21,7 +21,7 @@
         "NSPhotoLibraryUsageDescription": "Allow access to photo library for profile pictures",
         "NSCameraUsageDescription": "Allow access to camera for taking profile photos",
         "NSLocationWhenInUseUsageDescription": "Allow access to location for proximity matching",
-        "NSMicrophoneUsageDescription": "Allow SoulMate to use the microphone for voice calls with your matches"
+        "NSMicrophoneUsageDescription": "Allow Godless Duo to use the microphone for voice calls with your matches"
       }
     },
     "android": {
@@ -57,7 +57,7 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "SoulMate does not use the camera for calls.",
+          "cameraPermission": "Godless Duo does not use the camera for calls.",
           "microphonePermission": "Allow $(PRODUCT_NAME) to use the microphone for voice calls with your matches."
         }
       ],

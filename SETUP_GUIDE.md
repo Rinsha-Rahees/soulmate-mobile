@@ -1,6 +1,6 @@
-# 🚀 SoulMate App - Complete Setup Guide
+# 🚀 Godless Duo App - Complete Setup Guide
 
-A step-by-step guide to set up, configure, and run the SoulMate dating app locally.
+A step-by-step guide to set up, configure, and run the Godless Duo dating app locally.
 
 ## Phase 1: Local Development Setup
 

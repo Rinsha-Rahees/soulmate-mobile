@@ -133,7 +133,7 @@ export const FilterSheet: React.FC<FilterSheetProps> = ({ visible, onClose }) =>
           maximumTrackTintColor={colors.line}
           thumbTintColor={colors.green}
         />
-        <Text style={styles.distanceNote}>Distance needs your location, which SoulMate doesn't collect yet — this doesn't narrow results. Use Location above for city-based reach.</Text>
+        <Text style={styles.distanceNote}>Distance filtering needs device location. Use Location above to find people by city during the beta.</Text>
       </View>
 
       <View style={{ marginTop: 16 }}>

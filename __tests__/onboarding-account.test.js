@@ -5,6 +5,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 const { useOnboardingStore } = require('../src/store/onboardingStore');
+const { getAgeFromDateParts } = require('../src/utils/onboardingValidation');
 
 beforeEach(async () => {
   await useOnboardingStore.persist.rehydrate();
@@ -38,4 +39,12 @@ test('an older saved draft can be restored for its authenticated email', () => {
   useOnboardingStore.getState().resumeForUser('user-a', 'a@example.com');
 
   expect(useOnboardingStore.getState()).toMatchObject({ ownerUserId: 'user-a', step: 3, name: 'Older draft' });
+});
+
+test('the adult age requirement uses the full birth date', () => {
+  const today = new Date('2026-12-21T12:00:00Z');
+  expect(getAgeFromDateParts('2008', '12', '22', today)).toBe(17);
+  expect(getAgeFromDateParts('2008', '12', '21', today)).toBe(18);
+  expect(getAgeFromDateParts('2008', '2', '30', today)).toBeNull();
+  expect(getAgeFromDateParts('2027', '1', '1', today)).toBeNull();
 });

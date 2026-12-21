@@ -10,6 +10,8 @@ import { ActivityIndicator, View, Text, ScrollView, KeyboardAvoidingView, Platfo
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { colors } from '@/theme';
+import { PublicPageLinks } from '@/components/common/PublicPageLinks';
+import { BrandMark } from '@/components/common/BrandMark';
 import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 import { OnboardingHeader } from '@/components/onboarding/OnboardingHeader';
 import { OnboardingFooter } from '@/components/onboarding/OnboardingFooter';
@@ -164,8 +166,8 @@ export const OnboardingFlow: React.FC = () => {
       {isDesktop && (
         <View style={styles.brandPane}>
           <View style={styles.brandLockup}>
-            <View style={styles.brandMark}><Text style={styles.brandInitial}>S</Text></View>
-            <Text style={styles.brandName}>SoulMate</Text>
+            <BrandMark size={56} />
+            <Text style={styles.brandName}>Godless Duo</Text>
           </View>
           <View style={styles.brandMessage}>
             <Text style={styles.brandHeading}>Connect through shared beliefs.</Text>
@@ -193,6 +195,11 @@ export const OnboardingFlow: React.FC = () => {
             nextDisabled={!canContinue || busy || googleBusy}
             nextLoading={busy}
           />
+          {draft.step === 0 && (
+            <View style={styles.legalFooter}>
+              <PublicPageLinks compact />
+            </View>
+          )}
           {!!stepError && <View style={styles.errorBar}><ErrorText>{stepError}</ErrorText></View>}
         </View>
       </View>
@@ -209,8 +216,6 @@ const styles = StyleSheet.create({
   desktopRoot: { flexDirection: 'row' },
   brandPane: { flex: 0.9, backgroundColor: colors.green, paddingHorizontal: 48, paddingVertical: 42, justifyContent: 'space-between' },
   brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 13 },
-  brandMark: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.yellow, borderWidth: 2, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  brandInitial: { fontFamily: 'Nunito_900Black', color: colors.ink, fontSize: 28 },
   brandName: { fontFamily: 'Nunito_900Black', color: colors.paper, fontSize: 27, letterSpacing: -0.6 },
   brandMessage: { maxWidth: 520, gap: 18, paddingVertical: 24 },
   brandHeading: { fontFamily: 'Nunito_900Black', fontSize: 48, lineHeight: 55, letterSpacing: -1.5, color: colors.paper },
@@ -226,6 +231,7 @@ const styles = StyleSheet.create({
   desktopScrollContent: { paddingTop: 16, paddingBottom: 18 },
   desktopAccountContent: { flexGrow: 1, justifyContent: 'center' },
   errorBar: { paddingHorizontal: 22, paddingBottom: 10 },
+  legalFooter: { paddingHorizontal: 22, paddingTop: 4, paddingBottom: 10 },
 });
 
 export default OnboardingFlow;

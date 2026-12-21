@@ -1,4 +1,4 @@
-# SoulMate — Implementation Plan v2 (Design-Accurate)
+# Godless Duo — Implementation Plan v2 (Design-Accurate)
 
 **Supersedes the previous plan.** The earlier plan assumed a generic 13-step onboarding and a generic feature set. This version is derived screen-by-screen from `SoulMate.dc.html` — the actual interactive prototype — matching exact copy, fields, states, and flows. The uploaded backend doc ("BE - Supabase Implementation - Dating App") is intentionally ignored per your instruction; only the stack you specified below is used.
 

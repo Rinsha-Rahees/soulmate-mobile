@@ -13,6 +13,7 @@ import { useNavigation } from '@react-navigation/native';
 import Svg, { Polyline, Path, Circle } from 'react-native-svg';
 import { colors, radius } from '@/theme';
 import { Button } from '@/components/common/Button';
+import { PublicPageLinks } from '@/components/common/PublicPageLinks';
 import { useProfileStore } from '@/store/profileStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useAuth } from '@/hooks/useAuth';
@@ -236,8 +237,8 @@ export const ProfileScreen: React.FC = () => {
         <TouchableOpacity style={styles.verifyCta} onPress={handleGetVerified} activeOpacity={0.85}>
           <ShieldIcon />
           <View style={{ flex: 1 }}>
-            <Text style={styles.verifyCtaTitle}>Get the verified badge</Text>
-            <Text style={styles.verifyCtaSubtitle}>Show people your profile is really you.</Text>
+            <Text style={styles.verifyCtaTitle}>Test selfie verification</Text>
+            <Text style={styles.verifyCtaSubtitle}>Try the beta verification workflow.</Text>
           </View>
           <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.green} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
             <Polyline points="9 6 15 12 9 18" />
@@ -303,6 +304,10 @@ export const ProfileScreen: React.FC = () => {
           </View>
         </View>
       )}
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>Help & legal</Text>
+        <PublicPageLinks />
+      </View>
     </>
   );
   const actions = (

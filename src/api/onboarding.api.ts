@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { ApiResponse, OnboardingDraft, UserProfile } from '@/types';
 import { getCurrentProfile } from './profiles.api';
+import { getAgeFromDateParts } from '@/utils/onboardingValidation';
 
 /**
  * submitProfile — writes the completed onboarding draft as a `profiles` row.
@@ -12,6 +13,10 @@ export async function submitProfile(
   draft: OnboardingDraft
 ): Promise<ApiResponse<UserProfile>> {
   try {
+    const age = getAgeFromDateParts(draft.dobYear, draft.dobMonth, draft.dobDay);
+    if (age === null || age < 18) {
+      return { data: null, error: 'A valid date of birth showing an age of 18 or older is required.', success: false };
+    }
     const dob = `${draft.dobYear}-${draft.dobMonth.padStart(2, '0')}-${draft.dobDay.padStart(2, '0')}`;
 
     const row = {

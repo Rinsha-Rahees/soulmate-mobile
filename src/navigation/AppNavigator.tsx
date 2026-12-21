@@ -21,6 +21,7 @@ import { useProfileStore } from '@/store/profileStore';
 import { DESKTOP_NAV_WIDTH, useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 import { useLikesReceived } from '@/hooks/useLikes';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
+import { BrandMark } from '@/components/common/BrandMark';
 import { DiscoverScreen } from '@/screens/discovery/DiscoverScreen';
 import { DetailScreen } from '@/screens/discovery/DetailScreen';
 import { LikesScreen } from '@/screens/likes/LikesScreen';
@@ -116,11 +117,9 @@ const DesktopTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, naviga
   return (
     <View style={desktopStyles.sidebar}>
       <View style={desktopStyles.brand}>
-        <View style={desktopStyles.brandMark}>
-          <Text style={desktopStyles.brandInitial}>S</Text>
-        </View>
-        <View>
-          <Text style={desktopStyles.brandName}>SoulMate</Text>
+        <BrandMark size={43} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={desktopStyles.brandName}>Godless Duo</Text>
           <Text style={desktopStyles.brandTagline}>Secular Connect</Text>
         </View>
       </View>
@@ -156,7 +155,7 @@ const DesktopTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, naviga
         <View style={desktopStyles.avatar}>
           {profile?.photos?.[0]?.url ? (
             <Image source={{ uri: profile.photos[0].url }} style={StyleSheet.absoluteFill} contentFit="cover" />
-          ) : <Text style={desktopStyles.avatarInitial}>{profile?.name?.charAt(0)?.toUpperCase() || 'S'}</Text>}
+          ) : <Text style={desktopStyles.avatarInitial}>{profile?.name?.charAt(0)?.toUpperCase() || 'G'}</Text>}
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={desktopStyles.accountName} numberOfLines={1}>{profile?.name || 'My profile'}</Text>
@@ -236,9 +235,7 @@ const desktopStyles = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 24, zIndex: 5,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginBottom: 44 },
-  brandMark: { width: 43, height: 43, backgroundColor: colors.yellow, borderRadius: 22, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  brandInitial: { fontFamily: 'Nunito_900Black', fontSize: 22, color: colors.ink },
-  brandName: { fontFamily: 'Nunito_900Black', fontSize: 22, color: colors.green, letterSpacing: -0.5 },
+  brandName: { fontFamily: 'Nunito_900Black', fontSize: 19, color: colors.green, letterSpacing: -0.5 },
   brandTagline: { fontFamily: 'Nunito_700Bold', fontSize: 10.5, color: colors.muted },
   links: { flex: 1, gap: 8 },
   link: { minHeight: 52, borderRadius: 13, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 13 },

@@ -5,6 +5,7 @@ import React, { useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors } from '@/theme';
+import { BrandMark } from '@/components/common/BrandMark';
 
 type Props = NativeStackScreenProps<any, 'Splash'>;
 
@@ -19,9 +20,9 @@ const SplashScreen: React.FC<Props> = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <View style={styles.logoMark}>
-        <Text style={styles.logoInitial}>S</Text>
+        <BrandMark size={88} />
       </View>
-      <Text style={styles.wordmark}>SoulMate</Text>
+      <Text style={styles.wordmark}>Godless Duo</Text>
       <Text style={styles.tagline}>Secular Connect</Text>
       <Text style={styles.subtagline}>For atheists, agnostics & non-religious people</Text>
     </View>
@@ -37,17 +38,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   logoMark: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: colors.yellow,
-    borderWidth: 2,
-    borderColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: 18,
   },
-  logoInitial: { fontFamily: 'Nunito_900Black', fontSize: 34, color: colors.ink },
   wordmark: { fontFamily: 'Nunito_900Black', fontSize: 30, letterSpacing: -0.7, color: colors.paper },
   tagline: { fontFamily: 'Nunito_700Bold', fontSize: 14.5, color: colors.yellow, marginTop: 6 },
   subtagline: {
