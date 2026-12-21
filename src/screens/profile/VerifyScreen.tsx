@@ -5,11 +5,12 @@
 // verification.api.ts for why there's no real biometric check behind the
 // "checking" beat, same as the source design's own client-only prototype.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Platform } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import Svg, { Polyline, Circle, Path } from 'react-native-svg';
 import { colors } from '@/theme';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 import { Button } from '@/components/common/Button';
 import { useAuthStore } from '@/store/authStore';
 import { useProfileStore } from '@/store/profileStore';
@@ -37,6 +38,7 @@ const CheckIcon = () => (
 );
 
 export const VerifyScreen: React.FC = () => {
+  const { isDesktop, isTablet } = useResponsiveLayout();
   const navigation = useNavigation<any>();
   const currentUserId = useAuthStore((s) => s.session?.user?.id);
   const updateCurrentProfile = useProfileStore((s) => s.updateCurrentProfile);
@@ -49,10 +51,12 @@ export const VerifyScreen: React.FC = () => {
 
   const handleTakeSelfie = useCallback(async () => {
     setError('');
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      setError("We need camera access to take the verification selfie.");
-      return;
+    if (Platform.OS !== 'web') {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        setError("We need camera access to take the verification selfie.");
+        return;
+      }
     }
 
     const result = await ImagePicker.launchCameraAsync({
@@ -92,7 +96,7 @@ export const VerifyScreen: React.FC = () => {
   const handleDone = useCallback(() => navigation.goBack(), [navigation]);
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, (isDesktop || isTablet) && styles.wideRoot]}>
       <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.85}>
         <BackIcon />
       </TouchableOpacity>
@@ -138,6 +142,7 @@ export const VerifyScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper, paddingHorizontal: 22, paddingTop: 8 },
+  wideRoot: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingTop: 24, paddingBottom: 24 },
   backBtn: {
     width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colors.line,
     backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', marginBottom: 14,

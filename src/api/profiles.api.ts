@@ -1,5 +1,6 @@
 import { UserProfile, ApiResponse, ProfilePhoto, ProfilePrompt, DiscoveryFilters } from '@/types';
 import { supabase } from './supabase';
+import { getProfilePhotoUrls } from '@/services/profilePhotoUrls';
 
 /** 'Nonbinary people' (a GenderPreference, what a viewer wants to see) -> 'Nonbinary' (a Gender, what a candidate is). */
 const genderPrefToGender = (pref: string): string => (pref === 'Nonbinary people' ? 'Nonbinary' : pref);
@@ -12,16 +13,15 @@ type ProfileRow = Record<string, any>;
 export const calcAge = (dob: string): number => {
   const d = new Date(dob);
   if (isNaN(d.getTime())) return 0;
-  const diff = Date.now() - d.getTime();
-  return Math.floor(diff / (365.25 * 24 * 60 * 60 * 1000));
+  const today = new Date();
+  const birthdayPassed = today.getUTCMonth() > d.getUTCMonth() ||
+    (today.getUTCMonth() === d.getUTCMonth() && today.getUTCDate() >= d.getUTCDate());
+  return today.getUTCFullYear() - d.getUTCFullYear() - (birthdayPassed ? 0 : 1);
 };
 
-const mapRow = (row: ProfileRow): UserProfile => {
+const mapRow = (row: ProfileRow, photoUrls: Map<string, string>): UserProfile => {
   const photos: ProfilePhoto[] = (row.profile_photos || [])
-    .map((p: any) => {
-      const { data } = supabase.storage.from('profile-photos').getPublicUrl(p.path);
-      return { path: p.path, url: data.publicUrl, position: p.position, isMain: p.is_main };
-    })
+    .map((p: any) => ({ path: p.path, url: photoUrls.get(p.path) || '', position: p.position, isMain: p.is_main }))
     .sort((a: ProfilePhoto, b: ProfilePhoto) => a.position - b.position);
 
   const prompts: ProfilePrompt[] = (row.profile_prompts || [])
@@ -32,8 +32,8 @@ const mapRow = (row: ProfileRow): UserProfile => {
     id: row.id,
     userId: row.user_id,
     name: row.name,
-    dob: row.dob,
-    age: calcAge(row.dob),
+    dob: row.dob || '',
+    age: row.age ?? calcAge(row.dob),
     gender: row.gender,
     showMe: row.show_me || [],
     country: row.country,
@@ -55,7 +55,7 @@ const mapRow = (row: ProfileRow): UserProfile => {
     exercise: row.exercise,
     smoke: row.smoke,
     drink: row.drink,
-    monthlyIncome: row.monthly_income,
+    monthlyIncome: row.monthly_income ?? null,
     interests: row.interests || [],
     bio: row.bio,
     photos,
@@ -69,19 +69,26 @@ const mapRow = (row: ProfileRow): UserProfile => {
   };
 };
 
+const mapRows = async (rows: ProfileRow[]): Promise<UserProfile[]> => {
+  const paths = rows.flatMap((row) => (row.profile_photos || []).map((photo: { path: string }) => photo.path));
+  const photoUrls = await getProfilePhotoUrls(paths);
+  return rows.map((row) => mapRow(row, photoUrls));
+};
+
 const SELECT_WITH_RELATIONS = '*, profile_photos(*), profile_prompts(*)';
 
 /** Get a profile by its auth user id */
 export const getProfile = async (userId: string): Promise<ApiResponse<UserProfile>> => {
   try {
     const { data, error } = await supabase
-      .from('profiles')
-      .select(SELECT_WITH_RELATIONS)
+      .from('discoverable_profiles')
+      .select('*')
       .eq('user_id', userId)
       .single();
 
     if (error) return { data: null, error: error.message, success: false };
-    return { data: mapRow(data), error: null, success: true };
+    const [profile] = await mapRows([data]);
+    return { data: profile, error: null, success: true };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : 'Unknown error', success: false };
   }
@@ -99,10 +106,12 @@ export const getCurrentProfile = async (expectedUserId?: string): Promise<ApiRes
       .from('profiles')
       .select(SELECT_WITH_RELATIONS)
       .eq('user_id', user.id)
+      .eq('is_deleted', false)
       .maybeSingle();
 
     if (error) return { data: null, error: error.message, success: false };
-    return { data: data ? mapRow(data) : null, error: null, success: true };
+    const [profile] = await mapRows(data ? [data] : []);
+    return { data: profile || null, error: null, success: true };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : 'Unknown error', success: false };
   }
@@ -122,7 +131,8 @@ export const updateProfile = async (
       .single();
 
     if (error) return { data: null, error: error.message, success: false };
-    return { data: mapRow(data), error: null, success: true };
+    const [profile] = await mapRows([data]);
+    return { data: profile, error: null, success: true };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : 'Unknown error', success: false };
   }
@@ -130,7 +140,7 @@ export const updateProfile = async (
 
 /**
  * Discovery feed — SQL-backed query (excludes self, anyone already swiped
- * on, and — via the profiles_select_discoverable RLS policy — either side
+ * on, and — via the discoverable_profiles view — either side
  * of a block) with the Filters sheet's facets applied as query clauses.
  * `distanceKm` isn't applied: profiles only store a city name, never
  * coordinates, so there's nothing to compute a real distance from — the
@@ -143,17 +153,21 @@ export const getDiscoveryProfiles = async (
   filters?: DiscoveryFilters
 ): Promise<ApiResponse<UserProfile[]>> => {
   try {
-    const { data: swiped } = await supabase
+    const { data: swiped, error: swipedError } = await supabase
       .from('swipes')
       .select('swiped_id')
       .eq('swiper_id', currentUserId);
+    if (swipedError) return { data: null, error: swipedError.message, success: false };
 
     const excludeIds = [currentUserId, ...(swiped || []).map((s) => s.swiped_id)];
 
-    let query = supabase
-      .from('profiles')
-      .select(SELECT_WITH_RELATIONS)
-      .eq('is_deleted', false)
+    // The income filter is evaluated inside the database. Other clients
+    // receive the public profile fields and age, never DOB or salary.
+    const source = filters?.monthlyIncome.length
+      ? supabase.rpc('discoverable_profiles_for_income', { income_ranges: filters.monthlyIncome })
+      : supabase.from('discoverable_profiles');
+    let query = source
+      .select('*')
       .not('user_id', 'in', `(${excludeIds.join(',')})`);
 
     if (filters) {
@@ -166,25 +180,20 @@ export const getDiscoveryProfiles = async (
       if (filters.maritalStatus.length) query = query.in('marital_status', filters.maritalStatus);
       if (filters.smoke.length) query = query.in('smoke', filters.smoke);
       if (filters.drink.length) query = query.in('drink', filters.drink);
-      if (filters.monthlyIncome.length) query = query.in('monthly_income', filters.monthlyIncome);
       if (filters.belief.length) query = query.in('belief', filters.belief);
       if (filters.goals.length) query = query.overlaps('relationship_goals', filters.goals);
 
       query = query.gte('height_cm', filters.heightMin).lte('height_cm', filters.heightMax);
 
-      // age N..M -> dob between (today - M - 1yr, exclusive) and (today - N yrs)
-      const today = new Date();
-      const dobUpperBound = new Date(today.getFullYear() - filters.ageMin, today.getMonth(), today.getDate());
-      const dobLowerBound = new Date(today.getFullYear() - filters.ageMax - 1, today.getMonth(), today.getDate() + 1);
       query = query
-        .gte('dob', dobLowerBound.toISOString().slice(0, 10))
-        .lte('dob', dobUpperBound.toISOString().slice(0, 10));
+        .gte('age', filters.ageMin)
+        .lte('age', filters.ageMax);
     }
 
     const { data, error } = await query.order('created_at', { ascending: false }).limit(limit);
 
     if (error) return { data: null, error: error.message, success: false };
-    return { data: (data || []).map(mapRow), error: null, success: true };
+    return { data: await mapRows(data || []), error: null, success: true };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : 'Unknown error', success: false };
   }
@@ -207,15 +216,19 @@ export const getProfileSummaries = async (userIds: string[]): Promise<ApiRespons
   if (userIds.length === 0) return { data: [], error: null, success: true };
   try {
     const { data, error } = await supabase
-      .from('profiles')
-      .select('user_id, name, verified, profile_photos(path, position)')
+      .from('discoverable_profiles')
+      .select('user_id, name, verified, profile_photos')
       .in('user_id', userIds);
 
     if (error) return { data: null, error: error.message, success: false };
 
-    const summaries: ProfileSummary[] = (data || []).map((row: any) => {
-      const mainPhoto = (row.profile_photos || []).sort((a: any, b: any) => a.position - b.position)[0];
-      const photoUrl = mainPhoto ? supabase.storage.from('profile-photos').getPublicUrl(mainPhoto.path).data.publicUrl : null;
+    const rows = (data || []).map((row: any) => ({
+      row,
+      mainPhoto: (row.profile_photos || []).sort((a: any, b: any) => a.position - b.position)[0],
+    }));
+    const photoUrls = await getProfilePhotoUrls(rows.flatMap(({ mainPhoto }) => mainPhoto ? [mainPhoto.path] : []));
+    const summaries: ProfileSummary[] = rows.map(({ row, mainPhoto }) => {
+      const photoUrl = mainPhoto ? photoUrls.get(mainPhoto.path) || null : null;
       return { userId: row.user_id, name: row.name, photoUrl, verified: row.verified };
     });
 

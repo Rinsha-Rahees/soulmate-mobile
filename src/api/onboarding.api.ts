@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { ApiResponse, OnboardingDraft, UserProfile } from '@/types';
-import { getCurrentProfile, getProfile } from './profiles.api';
+import { getCurrentProfile } from './profiles.api';
 
 /**
  * submitProfile — writes the completed onboarding draft as a `profiles` row.
@@ -123,9 +123,9 @@ export async function submitProfile(
     // `as unknown as UserProfile` cast) is what left `currentProfile.photos`
     // — and every other camelCase field — undefined once it got cached in
     // profileStore, which is what crashed ProfileScreen's `profile.photos
-    // .slice(1)`. Re-fetching through getProfile() gives back the real,
+    // .slice(1)`. Re-fetching through getCurrentProfile() gives back the real,
     // fully mapped UserProfile (photos: [] at minimum, never undefined).
-    const fullProfile = await getProfile(userId);
+    const fullProfile = await getCurrentProfile(userId);
     if (!fullProfile.success || !fullProfile.data) {
       return { data: null, error: fullProfile.error || 'Profile saved but could not be reloaded', success: false };
     }
@@ -141,6 +141,7 @@ export async function hasCompletedProfile(userId: string): Promise<boolean> {
     .from('profiles')
     .select('id')
     .eq('user_id', userId)
+    .eq('is_deleted', false)
     .maybeSingle();
   return !error && !!data;
 }

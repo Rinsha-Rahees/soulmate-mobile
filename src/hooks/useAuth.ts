@@ -8,6 +8,9 @@
 // is the active stand-in, same reasoning as auth.api.ts.
 
 import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/authStore';
 import { useProfileStore } from '@/store/profileStore';
@@ -34,7 +37,7 @@ interface UseAuthReturn {
   clearError: () => void;
 }
 
-export const useAuth = (): UseAuthReturn => {
+export const useAuth = (initialize = false): UseAuthReturn => {
   const queryClient = useQueryClient();
   const [, setIsOtpSent] = useState(false);
   // const [otpPhone, setOtpPhone] = useState(''); // phone-OTP — commented out for testing
@@ -53,30 +56,6 @@ export const useAuth = (): UseAuthReturn => {
   const setError = useAuthStore((state) => state.setError);
   const clearAuth = useAuthStore((state) => state.clearAuth);
 
-  // Initialize auth once the persisted app session has loaded — the check
-  // below compares it with Supabase's own session, so it must not run early.
-  useEffect(() => {
-    if (!isHydrating) initializeAuth();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isHydrating]);
-
-  const initializeAuth = useCallback(async () => {
-    try {
-      const response = await authApi.getSession();
-      if (response.success && response.data) {
-        setSession(response.data);
-      } else if (response.success && !response.data && useAuthStore.getState().session) {
-        // The app remembers a login but Supabase doesn't (expired, revoked, or
-        // the account was deleted). Carrying on would send every request as
-        // anonymous and fail silently under RLS — so sign out locally and let
-        // the user log in again.
-        clearAuth();
-      }
-    } catch (err) {
-      console.error('Failed to initialize auth:', err);
-    }
-  }, [setSession, clearAuth]);
-
   const clearLocalAccount = useCallback(() => {
     clearAuth();
     useProfileStore.getState().clearProfile();
@@ -85,14 +64,43 @@ export const useAuth = (): UseAuthReturn => {
     queryClient.clear();
   }, [clearAuth, queryClient]);
 
-  // If Supabase ends the session (sign-out elsewhere, refresh token rejected),
-  // mirror that in the app instead of staying "signed in" on a dead session.
+  // Only RootNavigator subscribes. INITIAL_SESSION runs after Supabase has
+  // restored its persisted session or exchanged the browser's OAuth code.
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT' && useAuthStore.getState().session) clearLocalAccount();
+    if (!initialize) return;
+
+    // Remove the redundant token copy written by older mobile builds.
+    void AsyncStorage.removeItem('auth-store').catch(() => {});
+    if (Platform.OS !== 'web') {
+      void SecureStore.deleteItemAsync('access_token').catch(() => {});
+      void SecureStore.deleteItemAsync('refresh_token').catch(() => {});
+    }
+
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'SIGNED_OUT') {
+        clearLocalAccount();
+        return;
+      }
+      if (nextSession) {
+        const previousUser = useAuthStore.getState().session?.user?.id;
+        if (previousUser && previousUser !== nextSession.user.id) clearLocalAccount();
+        setSession(authApi.toAuthSession(nextSession.user, nextSession));
+      }
+      if (event === 'INITIAL_SESSION') {
+        if (Platform.OS === 'web' && window.location.pathname === '/auth/callback') {
+          const query = new URLSearchParams(window.location.search);
+          const fragment = new URLSearchParams(window.location.hash.slice(1));
+          if (!nextSession) {
+            setError(query.get('error_description') || fragment.get('error_description') ||
+              'Google sign-in was not completed. Please try again.');
+          }
+          window.history.replaceState(window.history.state, '', '/');
+        }
+        useAuthStore.getState().setIsHydrating(false);
+      }
     });
     return () => data.subscription.unsubscribe();
-  }, [clearLocalAccount]);
+  }, [initialize, clearLocalAccount, setSession, setError]);
 
   /**
    * TESTING: sends an email OTP (phone-OTP body commented out below).

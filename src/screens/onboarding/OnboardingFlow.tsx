@@ -10,6 +10,7 @@ import { ActivityIndicator, View, Text, ScrollView, KeyboardAvoidingView, Platfo
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { colors } from '@/theme';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 import { OnboardingHeader } from '@/components/onboarding/OnboardingHeader';
 import { OnboardingFooter } from '@/components/onboarding/OnboardingFooter';
 import { useOnboardingStore } from '@/store/onboardingStore';
@@ -32,6 +33,7 @@ import Step6Photos from './steps/Step6Photos';
 const STEPS = [Step0Account, Step1Basics, Step2PlaceHeight, Step3Beliefs, Step4LifeDetails, Step5InterestsBio, Step6Photos];
 
 export const OnboardingFlow: React.FC = () => {
+  const { isDesktop, isTablet } = useResponsiveLayout();
   const navigation = useNavigation<any>();
   const queryClient = useQueryClient();
   const draft = useOnboardingStore();
@@ -41,6 +43,7 @@ export const OnboardingFlow: React.FC = () => {
   const resetDraft = useOnboardingStore((s) => s.reset);
 
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [stepError, setStepError] = useState('');
   const scrollRef = useRef<ScrollView>(null);
 
@@ -75,7 +78,7 @@ export const OnboardingFlow: React.FC = () => {
   const handleNext = async () => {
     setStepError('');
 
-    if (busy) return;
+    if (busy || googleBusy) return;
 
     if (draft.step === 0) {
       // Step 0's "Continue" verifies the OTP and opens a real Supabase session.
@@ -136,7 +139,7 @@ export const OnboardingFlow: React.FC = () => {
   };
 
   const handleBack = async () => {
-    if (busy) return;
+    if (busy || googleBusy) return;
     if (user && !draft.editing && draft.step === 1) {
       setBusy(true);
       const res = await authApi.signOut();
@@ -157,25 +160,42 @@ export const OnboardingFlow: React.FC = () => {
   }
 
   return (
-    <View style={styles.root}>
-      <OnboardingHeader step={draft.step} totalSteps={totalSteps} showBack={showBack} onBack={handleBack} />
-
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView ref={scrollRef} style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <StepComponent />
-        </ScrollView>
-      </KeyboardAvoidingView>
-
-      <OnboardingFooter
-        onSkip={handleSkip}
-        onNext={handleNext}
-        skipLabel={skipLabel}
-        nextLabel={nextLabel}
-        showSkip={showSkip}
-        nextDisabled={!canContinue || busy}
-        nextLoading={busy}
-      />
-      {!!stepError && <View style={styles.errorBar}><ErrorText>{stepError}</ErrorText></View>}
+    <View style={[styles.root, isDesktop && styles.desktopRoot]}>
+      {isDesktop && (
+        <View style={styles.brandPane}>
+          <View style={styles.brandLockup}>
+            <View style={styles.brandMark}><Text style={styles.brandInitial}>S</Text></View>
+            <Text style={styles.brandName}>SoulMate</Text>
+          </View>
+          <View style={styles.brandMessage}>
+            <Text style={styles.brandHeading}>Connect through shared beliefs.</Text>
+            <Text style={styles.brandSubtitle}>A dating space for atheists, agnostics and non-religious people.</Text>
+          </View>
+          <Text style={styles.brandTagline}>Secular Connect</Text>
+        </View>
+      )}
+      <View style={[styles.formPane, isDesktop && styles.desktopFormPane]}>
+        <View style={[styles.form, (isDesktop || isTablet) && styles.wideForm, isDesktop && styles.desktopForm]}>
+          <OnboardingHeader step={draft.step} totalSteps={totalSteps} showBack={showBack} onBack={handleBack} />
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView ref={scrollRef} style={styles.scroll} keyboardShouldPersistTaps="handled"
+              contentContainerStyle={[styles.scrollContent, isDesktop && styles.desktopScrollContent, isDesktop && draft.step === 0 && styles.desktopAccountContent]}
+              showsVerticalScrollIndicator={false}>
+              {draft.step === 0 ? <Step0Account busy={busy} onGoogleBusy={setGoogleBusy} /> : <StepComponent />}
+            </ScrollView>
+          </KeyboardAvoidingView>
+          <OnboardingFooter
+            onSkip={handleSkip}
+            onNext={handleNext}
+            skipLabel={skipLabel}
+            nextLabel={nextLabel}
+            showSkip={showSkip}
+            nextDisabled={!canContinue || busy || googleBusy}
+            nextLoading={busy}
+          />
+          {!!stepError && <View style={styles.errorBar}><ErrorText>{stepError}</ErrorText></View>}
+        </View>
+      </View>
     </View>
   );
 };
@@ -186,8 +206,25 @@ const ErrorText: React.FC<{ children: string }> = ({ children }) => (
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
+  desktopRoot: { flexDirection: 'row' },
+  brandPane: { flex: 0.9, backgroundColor: colors.green, paddingHorizontal: 48, paddingVertical: 42, justifyContent: 'space-between' },
+  brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 13 },
+  brandMark: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.yellow, borderWidth: 2, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  brandInitial: { fontFamily: 'Nunito_900Black', color: colors.ink, fontSize: 28 },
+  brandName: { fontFamily: 'Nunito_900Black', color: colors.paper, fontSize: 27, letterSpacing: -0.6 },
+  brandMessage: { maxWidth: 520, gap: 18, paddingVertical: 24 },
+  brandHeading: { fontFamily: 'Nunito_900Black', fontSize: 48, lineHeight: 55, letterSpacing: -1.5, color: colors.paper },
+  brandSubtitle: { fontFamily: 'Nunito_600SemiBold', fontSize: 19, lineHeight: 30, color: colors.paper, opacity: 0.85 },
+  brandTagline: { fontFamily: 'Nunito_800ExtraBold', fontSize: 14, color: colors.yellow },
+  formPane: { flex: 1 },
+  desktopFormPane: { justifyContent: 'center', alignItems: 'center', padding: 24 },
+  form: { flex: 1, width: '100%' },
+  wideForm: { maxWidth: 620, alignSelf: 'center' },
+  desktopForm: { maxHeight: 760, backgroundColor: colors.paper, borderWidth: 1.5, borderColor: colors.line, borderRadius: 24, paddingVertical: 18, paddingHorizontal: 14, overflow: 'hidden' },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 22, paddingTop: 6, paddingBottom: 10 },
+  desktopScrollContent: { paddingTop: 16, paddingBottom: 18 },
+  desktopAccountContent: { flexGrow: 1, justifyContent: 'center' },
   errorBar: { paddingHorizontal: 22, paddingBottom: 10 },
 });
 

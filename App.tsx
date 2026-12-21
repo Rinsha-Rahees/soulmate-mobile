@@ -51,7 +51,7 @@ export default function Root() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.sage }}>
       <SafeAreaProvider>
         <View style={{ flex: 1, backgroundColor: colors.paper }} onLayout={onLayoutRootView}>
           <App />

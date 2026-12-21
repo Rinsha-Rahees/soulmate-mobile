@@ -6,7 +6,7 @@
 // interests, a photo gallery (every photo, with a visible fallback if one
 // fails to load), "Edit profile & answers" (opens EditProfileScreen, preloaded
 // via useOnboardingStore.startEditing), and Sign out.
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
@@ -16,6 +16,7 @@ import { Button } from '@/components/common/Button';
 import { useProfileStore } from '@/store/profileStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useAuth } from '@/hooks/useAuth';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 import { cmToFt } from '@/data/referenceData';
 import { UserProfile, OnboardingDraft } from '@/types';
 
@@ -99,8 +100,17 @@ const GalleryTile: React.FC<{ url: string; size: number; onOpen: () => void; onF
 /** Full-screen, swipeable photo viewer. */
 const PhotoViewer: React.FC<{ photos: { url: string; path: string }[]; startIndex: number | null; onClose: () => void }> = ({ photos, startIndex, onClose }) => {
   const { width, height } = useWindowDimensions();
+  const { isDesktop } = useResponsiveLayout();
   const scrollRef = useRef<ScrollView>(null);
   const [page, setPage] = useState(0);
+  useEffect(() => {
+    if (startIndex !== null) setPage(startIndex);
+  }, [startIndex]);
+  const goTo = (index: number) => {
+    if (index < 0 || index >= photos.length) return;
+    scrollRef.current?.scrollTo({ x: index * width, animated: true });
+    setPage(index);
+  };
   return (
     <Modal visible={startIndex !== null} transparent={false} animationType="fade" onRequestClose={onClose}>
       <View style={styles.viewerRoot}>
@@ -119,6 +129,16 @@ const PhotoViewer: React.FC<{ photos: { url: string; path: string }[]; startInde
           ))}
         </ScrollView>
         <Text style={styles.viewerCount}>{Math.min(page, photos.length - 1) + 1} / {photos.length}</Text>
+        {isDesktop && photos.length > 1 && (
+          <>
+            <TouchableOpacity style={[styles.viewerArrow, { left: 24 }, page === 0 && styles.viewerDisabled]} onPress={() => goTo(page - 1)} disabled={page === 0} accessibilityRole="button" accessibilityLabel="Previous photo">
+              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><Polyline points="15 5 8 12 15 19" /></Svg>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.viewerArrow, { right: 24 }, page === photos.length - 1 && styles.viewerDisabled]} onPress={() => goTo(page + 1)} disabled={page === photos.length - 1} accessibilityRole="button" accessibilityLabel="Next photo">
+              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><Polyline points="9 5 16 12 9 19" /></Svg>
+            </TouchableOpacity>
+          </>
+        )}
         <TouchableOpacity style={styles.viewerClose} onPress={onClose} activeOpacity={0.85}>
           <Text style={styles.viewerCloseText}>Close</Text>
         </TouchableOpacity>
@@ -132,10 +152,10 @@ export const ProfileScreen: React.FC = () => {
   const profile = useProfileStore((s) => s.currentProfile);
   const startEditing = useOnboardingStore((s) => s.startEditing);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
-  // Fixed pixel sizes (3 per row inside the 20px side padding) — percentage + aspect-ratio
-  // sizing collapsed the tiles into thin lines.
-  const { width: windowWidth } = useWindowDimensions();
-  const tileSize = Math.floor((windowWidth - 40 - 16) / 3);
+  const [galleryWidth, setGalleryWidth] = useState(0);
+  const { isDesktop, isTablet, contentWidth } = useResponsiveLayout();
+  const estimatedGalleryWidth = isDesktop ? Math.min(contentWidth * 0.55, 660) : Math.min(contentWidth, isTablet ? 680 : contentWidth) - 40;
+  const tileSize = Math.max(48, Math.floor(((galleryWidth || estimatedGalleryWidth) - 16) / 3));
   const { signOut } = useAuth();
 
   const handleSignOut = async () => {
@@ -172,8 +192,8 @@ export const ProfileScreen: React.FC = () => {
   const photos = profile.photos || [];
   const sortedPhotos = [...photos].sort((a, b) => a.position - b.position);
 
-  return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+  const identity = (
+    <>
       <View style={styles.headerRow}>
         <View style={styles.avatarWrap}>
           {sortedPhotos[0]?.url ? (
@@ -191,15 +211,15 @@ export const ProfileScreen: React.FC = () => {
           </View>
           <Text style={styles.meta} numberOfLines={1}>{profile.city}, {profile.country} · {cmToFt(profile.heightCm)}</Text>
         </View>
-        <TouchableOpacity style={styles.editIconBtn} onPress={handlePreview} activeOpacity={0.85}>
+        {!isDesktop && <TouchableOpacity style={styles.editIconBtn} onPress={handlePreview} activeOpacity={0.85}>
           <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
             <Path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
             <Circle cx={12} cy={12} r={3} />
           </Svg>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.editIconBtn} onPress={handleEdit} activeOpacity={0.85}>
+        </TouchableOpacity>}
+        {!isDesktop && <TouchableOpacity style={styles.editIconBtn} onPress={handleEdit} activeOpacity={0.85}>
           <EditIcon />
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>
 
       <View style={styles.strengthCard}>
@@ -224,11 +244,15 @@ export const ProfileScreen: React.FC = () => {
           </Svg>
         </TouchableOpacity>
       )}
+    </>
+  );
 
+  const details = (
+    <>
       <View style={styles.section}>
         <Text style={styles.sectionLabel}>Photos{sortedPhotos.length ? ` · ${sortedPhotos.length}` : ''}</Text>
         {sortedPhotos.length > 0 ? (
-          <View style={styles.photoGrid}>
+          <View style={styles.photoGrid} onLayout={(event) => setGalleryWidth(event.nativeEvent.layout.width)}>
             {sortedPhotos.map((photo, i) => (
               <GalleryTile key={photo.path} url={photo.url} size={tileSize} onOpen={() => setViewerIndex(i)} onFix={handleEdit} />
             ))}
@@ -279,12 +303,30 @@ export const ProfileScreen: React.FC = () => {
           </View>
         </View>
       )}
-
-      <View style={{ marginTop: 28, gap: 10 }}>
+    </>
+  );
+  const actions = (
+      <View style={{ marginTop: isDesktop ? 16 : 28, gap: 10 }}>
         <Button label="See how others see you" onPress={handlePreview} variant="secondary" size="lg" fullWidth />
         <Button label="Edit profile & answers" onPress={handleEdit} variant="primary" size="lg" fullWidth />
         <Button label="Sign out" onPress={handleSignOut} variant="outline" size="lg" fullWidth />
       </View>
+  );
+
+  return (
+    <ScrollView style={styles.root} contentContainerStyle={[styles.content, (isDesktop || isTablet) && styles.wideContent, isDesktop && styles.desktopContent]} showsVerticalScrollIndicator={false}>
+      {isDesktop ? (
+        <>
+          <Text style={styles.desktopTitle}>Your profile</Text>
+          <View style={styles.desktopGrid}>
+            <View style={styles.desktopIdentity}>
+              {identity}
+              {actions}
+            </View>
+            <View style={styles.desktopDetails}>{details}</View>
+          </View>
+        </>
+      ) : <>{identity}{details}{actions}</>}
       <PhotoViewer photos={sortedPhotos} startIndex={viewerIndex} onClose={() => setViewerIndex(null)} />
     </ScrollView>
   );
@@ -293,6 +335,12 @@ export const ProfileScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
   content: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 32 },
+  wideContent: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingTop: 20 },
+  desktopContent: { maxWidth: 1200, paddingHorizontal: 32, paddingTop: 26 },
+  desktopTitle: { fontFamily: 'Nunito_900Black', fontSize: 30, color: colors.ink, letterSpacing: -0.6, marginBottom: 24 },
+  desktopGrid: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
+  desktopIdentity: { width: '38%', maxWidth: 380, minWidth: 250, borderRadius: 22, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, padding: 20 },
+  desktopDetails: { flex: 1, minWidth: 0, borderRadius: 22, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, paddingHorizontal: 22, paddingTop: 2, paddingBottom: 24 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18 },
   avatarWrap: {
     width: 78, height: 78, borderRadius: 39, overflow: 'hidden',
@@ -341,6 +389,8 @@ const styles = StyleSheet.create({
   viewerCount: { position: 'absolute', top: 54, alignSelf: 'center', fontFamily: 'Nunito_800ExtraBold', fontSize: 14, color: '#fff' },
   viewerClose: { position: 'absolute', top: 46, right: 18, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)' },
   viewerCloseText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 13, color: '#fff' },
+  viewerArrow: { position: 'absolute', top: '50%', width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  viewerDisabled: { opacity: 0.3 },
   avatarFallback: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sage },
   avatarInitial: { fontFamily: 'Nunito_900Black', fontSize: 30, color: colors.deepGreen },
   photoFailed: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 6, backgroundColor: '#F4F1E7' },

@@ -25,6 +25,7 @@ import { deleteProfilePhoto } from '@/services/imageUpload';
 import { isValidStep } from '@/utils/onboardingValidation';
 import { ONBOARDING_PHOTO_MAX } from '@/utils/onboardingConstants';
 import { cmToFt } from '@/data/referenceData';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 
 import Step1Basics from '@/screens/onboarding/steps/Step1Basics';
 import Step2PlaceHeight from '@/screens/onboarding/steps/Step2PlaceHeight';
@@ -90,6 +91,7 @@ const Chevron = () => (
 );
 
 export const EditProfileScreen: React.FC = () => {
+  const { isDesktop, isTablet } = useResponsiveLayout();
   const navigation = useNavigation<any>();
   const queryClient = useQueryClient();
   const draft = useOnboardingStore();
@@ -176,7 +178,7 @@ export const EditProfileScreen: React.FC = () => {
   const open = sectionState.find((s) => s.key === openKey) || null;
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.root, (isDesktop || isTablet) && styles.wideRoot]} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.8}>
           <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
@@ -187,11 +189,12 @@ export const EditProfileScreen: React.FC = () => {
         <View style={{ width: 36 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, isDesktop && styles.desktopContent]} showsVerticalScrollIndicator={false}>
         <Text style={styles.intro}>Tap a section to change it. Nothing is saved until you press Save changes.</Text>
 
+        <View style={isDesktop ? styles.desktopGrid : undefined}>
         {sectionState.map((s) => (
-          <TouchableOpacity key={s.key} style={[styles.card, !s.valid && styles.cardInvalid]} onPress={() => setOpenKey(s.key)} activeOpacity={0.85}>
+          <TouchableOpacity key={s.key} style={[styles.card, isDesktop && styles.desktopCard, !s.valid && styles.cardInvalid]} onPress={() => setOpenKey(s.key)} activeOpacity={0.85}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={styles.cardTitleRow}>
                 <Text style={styles.cardTitle}>{s.title}</Text>
@@ -211,6 +214,7 @@ export const EditProfileScreen: React.FC = () => {
             <Chevron />
           </TouchableOpacity>
         ))}
+        </View>
       </ScrollView>
 
       <View style={styles.footer}>
@@ -229,7 +233,7 @@ export const EditProfileScreen: React.FC = () => {
 
       {/* Section editor */}
       <Modal visible={!!open} animationType="slide" onRequestClose={() => setOpenKey(null)}>
-        <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+        <SafeAreaView style={[styles.root, (isDesktop || isTablet) && styles.wideSheet]} edges={['top', 'bottom']}>
           <View style={styles.header}>
             <View style={{ width: 60 }} />
             <Text style={styles.title}>{open?.title}</Text>
@@ -264,12 +268,17 @@ export const EditProfileScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
+  wideRoot: { width: '100%', maxWidth: 1000, alignSelf: 'center', paddingTop: 20, paddingBottom: 14 },
+  wideSheet: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingTop: 16 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10 },
   backBtn: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: 'Nunito_900Black', fontSize: 18, letterSpacing: -0.3, color: colors.ink },
   doneBtn: { width: 60, height: 34, borderRadius: 17, backgroundColor: colors.yellow, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
   doneText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 13, color: colors.ink },
   content: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24 },
+  desktopContent: { paddingTop: 20, paddingHorizontal: 28 },
+  desktopGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, alignItems: 'stretch' },
+  desktopCard: { width: '48.5%', minHeight: 116, marginBottom: 0 },
   intro: { fontFamily: 'Nunito_600SemiBold', fontSize: 13, lineHeight: 19, color: colors.muted, marginBottom: 14 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.line, borderRadius: 18, padding: 15, marginBottom: 10 },
   cardInvalid: { borderColor: colors.error },

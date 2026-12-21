@@ -8,19 +8,24 @@
 // email address instead of a phone number. See auth.api.ts for the API side.
 import React, { useState } from 'react';
 // import Svg, { Polyline } from 'react-native-svg'; // only needed by the commented-out dial-code button below
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { colors, typography, radius } from '@/theme';
 import { TextInput } from '@/components/common/TextInput';
 // import { DialCodeSheet } from '@/components/onboarding/DialCodeSheet'; // phone-OTP only
 import { useOnboardingStore } from '@/store/onboardingStore';
 // import { DIALS } from '@/data/referenceData'; // phone-OTP only
 import { authApi } from '@/api/auth.api';
+import { useAuthStore } from '@/store/authStore';
 
-export const Step0Account: React.FC = () => {
+export const Step0Account: React.FC<{ busy?: boolean; onGoogleBusy?: (busy: boolean) => void }> = ({ busy, onGoogleBusy }) => {
   const draft = useOnboardingStore();
   // const [showDial, setShowDial] = useState(false); // phone-OTP only
   const [sending, setSending] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
+  const authError = useAuthStore((state) => state.error);
+  const setErrorState = useAuthStore((state) => state.setError);
 
   // const [, code, flag] = DIALS[draft.dialIndex]; // phone-OTP only
 
@@ -46,9 +51,10 @@ export const Step0Account: React.FC = () => {
 
   // TESTING: email-OTP stand-in for the phone-OTP flow above.
   const handleSendCode = async () => {
-    if (!draft.email.trim()) return;
+    if (!draft.email.trim() || sending || googleLoading || busy) return;
     setSending(true);
     setError('');
+    setErrorState(null);
     const res = await authApi.sendEmailOTP(draft.email.trim());
     setSending(false);
     if (!res.success) {
@@ -58,13 +64,49 @@ export const Step0Account: React.FC = () => {
     draft.set('otpSent', true);
   };
 
+  const handleGoogleSignIn = async () => {
+    if (sending || googleLoading || busy) return;
+    setGoogleLoading(true);
+    onGoogleBusy?.(true);
+    setError('');
+    setErrorState(null);
+    const result = await authApi.signInWithGoogle();
+    if (!result.success) setError(result.error || 'Could not sign in with Google. Try again.');
+    setGoogleLoading(false);
+    onGoogleBusy?.(false);
+  };
+
   return (
     <View>
       <Text style={typography.sizes.eyebrow}>Account</Text>
-      <Text style={[typography.sizes.h1, styles.title]}>Let's get your email</Text>
+      <Text style={[typography.sizes.h1, styles.title]}>Let's get you started</Text>
       <Text style={[typography.sizes.bodyMedium, styles.subtitle]}>
-        No name, no photo, no belief question yet. Just a way to reach you.
+        Log in or create an account with Google or your email.
       </Text>
+
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Continue with Google"
+        style={[styles.googleBtn, (sending || busy || googleLoading) && styles.disabled]}
+        activeOpacity={0.8}
+        onPress={handleGoogleSignIn}
+        disabled={sending || busy || googleLoading}
+      >
+        {googleLoading ? <ActivityIndicator color={colors.ink} /> : (
+          <Svg width={20} height={20} viewBox="0 0 48 48">
+            <Path fill="#4285F4" d="M43.61 24.46c0-1.36-.12-2.66-.35-3.92H24v7.43h11a9.4 9.4 0 0 1-4.08 6.18v5.14h6.62c3.86-3.56 6.07-8.8 6.07-14.83Z" />
+            <Path fill="#34A853" d="M24 44c5.51 0 10.13-1.83 13.51-4.71l-6.62-5.14c-1.83 1.23-4.18 1.96-6.89 1.96-5.33 0-9.85-3.6-11.47-8.44H5.7v5.3A20 20 0 0 0 24 44Z" />
+            <Path fill="#FBBC05" d="M12.53 27.67a12.04 12.04 0 0 1 0-7.34v-5.3H5.7a20 20 0 0 0 0 17.94l6.83-5.3Z" />
+            <Path fill="#EA4335" d="M24 11.89c3 0 5.69 1.03 7.8 3.05l5.85-5.85A19.22 19.22 0 0 0 24 4 20 20 0 0 0 5.7 15.03l6.83 5.3C14.15 15.49 18.67 11.89 24 11.89Z" />
+          </Svg>
+        )}
+        <Text style={styles.googleText}>{googleLoading ? 'Connecting…' : 'Continue with Google'}</Text>
+      </TouchableOpacity>
+      <View style={styles.divider}>
+        <View style={styles.dividerLine} />
+        <Text style={typography.sizes.small}>or use email</Text>
+        <View style={styles.dividerLine} />
+      </View>
 
       {/* PHONE OTP UI — commented out for testing, see note at top of file.
       <Text style={typography.sizes.label}>Phone Number</Text>
@@ -92,13 +134,19 @@ export const Step0Account: React.FC = () => {
       <Text style={typography.sizes.label}>Email Address</Text>
       <TextInput
         value={draft.email}
-        onChangeText={(v) => draft.set('email', v.trim())}
+        onChangeText={(v) => {
+          if (draft.otpSent && v.trim() !== draft.email) {
+            draft.set('otpSent', false);
+            draft.set('otp', '');
+          }
+          draft.set('email', v.trim());
+        }}
         placeholder="you@example.com"
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
-        autoComplete="off"
-        textContentType="none"
+        autoComplete="email"
+        textContentType="emailAddress"
       />
       <Text style={styles.helper}>Your email is never shown on your profile.</Text>
 
@@ -120,9 +168,9 @@ export const Step0Account: React.FC = () => {
         </View>
       )}
 
-      {!!error && <Text style={styles.error}>{error}</Text>}
+      {!!(error || authError) && <Text style={styles.error}>{error || authError}</Text>}
 
-      <TouchableOpacity style={styles.sendBtn} activeOpacity={0.8} onPress={handleSendCode} disabled={sending}>
+      <TouchableOpacity style={styles.sendBtn} activeOpacity={0.8} onPress={handleSendCode} disabled={sending || busy || googleLoading}>
         <Text style={styles.sendBtnText}>{sending ? 'Sending…' : draft.otpSent ? 'Resend the code' : 'Send me the code'}</Text>
       </TouchableOpacity>
 
@@ -139,6 +187,21 @@ export const Step0Account: React.FC = () => {
 const styles = StyleSheet.create({
   title: { marginTop: 8, marginBottom: 6 },
   subtitle: { marginBottom: 20 },
+  googleBtn: {
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    backgroundColor: colors.white,
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  googleText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 15, color: colors.ink },
+  disabled: { opacity: 0.6 },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 18 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.line },
   phoneRow: { flexDirection: 'row', gap: 9, alignItems: 'stretch' },
   dialBtn: {
     height: 52,

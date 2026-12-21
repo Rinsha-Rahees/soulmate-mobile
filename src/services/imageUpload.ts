@@ -7,6 +7,7 @@ import * as FileSystem from 'expo-file-system';
 import { decode } from 'base64-arraybuffer';
 import { supabase } from '@/api/supabase';
 import { ProfilePhoto } from '@/types';
+import { getProfilePhotoUrls } from './profilePhotoUrls';
 
 const MAX_EDGE = 1440;
 const QUALITY = 0.8;
@@ -52,11 +53,18 @@ export async function uploadProfilePhoto(
 
   if (error) throw error;
 
-  const { data: publicUrlData } = supabase.storage.from('profile-photos').getPublicUrl(path);
+  let url: string | undefined;
+  try {
+    url = (await getProfilePhotoUrls([path])).get(path);
+    if (!url) throw new Error('Could not load the uploaded photo');
+  } catch (error) {
+    await deleteProfilePhoto(path).catch(() => {});
+    throw error;
+  }
 
   return {
     path,
-    url: publicUrlData.publicUrl,
+    url,
     position,
     isMain: position === 1,
   };

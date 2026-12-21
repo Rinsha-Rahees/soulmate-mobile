@@ -56,7 +56,7 @@ export interface ProfilePrompt {
 
 export interface ProfilePhoto {
   path: string; // Storage path, e.g. "{user_id}/1.jpg"
-  url: string; // resolved public/CDN URL
+  url: string; // temporary signed Storage URL
   position: number; // 1-6, position 1 = card photo
   isMain: boolean;
 }

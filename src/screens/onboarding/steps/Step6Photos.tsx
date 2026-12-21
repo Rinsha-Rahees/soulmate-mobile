@@ -1,18 +1,20 @@
 // Step 6 — Photos: 2-6 photo grid (slot 1 = card), safety notice, and the
 // community-rules agreement checkbox required to finish onboarding.
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image, ActivityIndicator } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Image, ActivityIndicator, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 import { colors, typography, radius } from '@/theme';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useAuthStore } from '@/store/authStore';
 import { uploadProfilePhoto, deleteProfilePhoto } from '@/services/imageUpload';
+import { getProfilePhotoUrls } from '@/services/profilePhotoUrls';
 import { ONBOARDING_PHOTO_MIN } from '@/utils/onboardingConstants';
 
 /** One filled slot. If the image can't load (e.g. its Storage file is gone), say so instead of showing a blank square. */
 const PhotoTile: React.FC<{ url: string }> = ({ url }) => {
   const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [url]);
   if (failed) {
     return (
       <View style={[styles.image, styles.failedTile]}>
@@ -30,6 +32,21 @@ export const Step6Photos: React.FC = () => {
   const [uploadingSlot, setUploadingSlot] = useState<number | null>(null);
   const [error, setError] = useState('');
 
+  // A resumed draft can contain expired links. Renew the URLs of its saved
+  // files when this step opens, without replacing any newly uploaded photos.
+  useEffect(() => {
+    if (!userId) return;
+    const paths = useOnboardingStore.getState().photos.map((photo) => photo.path);
+    let cancelled = false;
+    void getProfilePhotoUrls(paths).then((urls) => {
+      if (cancelled || useAuthStore.getState().session?.user?.id !== userId) return;
+      const state = useOnboardingStore.getState();
+      state.set('photos', state.photos.map((photo) =>
+        urls.has(photo.path) ? { ...photo, url: urls.get(photo.path)! } : photo));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [userId]);
+
   const photoAt = (position: number) => draft.photos.find((p) => p.position === position);
 
   // A photo that's already saved to the profile must stay in Storage until
@@ -43,10 +60,12 @@ export const Step6Photos: React.FC = () => {
   const pickPhoto = async (position: number) => {
     if (!userId) return;
     setError('');
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setError('Photo library access was denied — enable it in your device settings to add photos.');
-      return;
+    if (Platform.OS !== 'web') {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setError('Photo library access was denied — enable it in your device settings to add photos.');
+        return;
+      }
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({

@@ -9,6 +9,7 @@ import { Image } from 'expo-image';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import { colors, radius } from '@/theme';
 import { UserProfile } from '@/types';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 
 interface FeedTile {
   key: string;
@@ -59,9 +60,13 @@ interface FeedViewProps {
 
 export const FeedView: React.FC<FeedViewProps> = ({ profile, onSeeFullProfile, onCompliment, onLike, onPass, readOnly = false }) => {
   const tiles = buildFeedTiles(profile);
+  const { isDesktop, isTablet, contentWidth, width } = useResponsiveLayout();
+  const availableWidth = readOnly ? width : contentWidth;
+  const splitTiles = isDesktop && availableWidth >= 780;
+  const tileWidth = Math.floor((Math.min(availableWidth, 1120) - 64 - 14) / 2);
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView style={styles.root} contentContainerStyle={[styles.content, (isDesktop || isTablet) && styles.wideContent, splitTiles && styles.desktopContent]} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.name}>{profile.name}, {profile.age}</Text>
@@ -75,9 +80,9 @@ export const FeedView: React.FC<FeedViewProps> = ({ profile, onSeeFullProfile, o
         </TouchableOpacity>
       </View>
 
-      <View style={styles.tiles}>
+      <View style={[styles.tiles, splitTiles && styles.desktopTiles]}>
         {tiles.map((tile) => (
-          <View key={tile.key} style={styles.tile}>
+          <View key={tile.key} style={[styles.tile, splitTiles && { width: tileWidth }]}>
             {tile.kind === 'photo' ? (
               <View>
                 <Image source={{ uri: tile.photoUrl }} style={styles.tilePhoto} contentFit="cover" />
@@ -94,7 +99,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ profile, onSeeFullProfile, o
               </View>
             )}
             {!readOnly && (
-            <View style={styles.tileActions}>
+            <View style={[styles.tileActions, splitTiles && { marginTop: 'auto' }]}>
               <TouchableOpacity style={styles.complimentBtn} onPress={onCompliment} activeOpacity={0.85}>
                 <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={colors.paper} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
                   <Path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
@@ -111,7 +116,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ profile, onSeeFullProfile, o
         ))}
 
         {!readOnly && (
-          <TouchableOpacity style={styles.nextBtn} onPress={onPass} activeOpacity={0.85}>
+          <TouchableOpacity style={[styles.nextBtn, splitTiles && { width: '100%' }]} onPress={onPass} activeOpacity={0.85}>
             <Text style={styles.nextText}>Not for me — next profile</Text>
           </TouchableOpacity>
         )}
@@ -123,6 +128,8 @@ export const FeedView: React.FC<FeedViewProps> = ({ profile, onSeeFullProfile, o
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { paddingHorizontal: 20, paddingBottom: 16 },
+  wideContent: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingTop: 12 },
+  desktopContent: { maxWidth: 1120, paddingHorizontal: 32 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   name: { fontFamily: 'Nunito_900Black', fontSize: 24, letterSpacing: -0.5, color: colors.ink },
   meta: { fontFamily: 'Nunito_700Bold', fontSize: 12, color: colors.muted, marginTop: 2 },
@@ -139,6 +146,7 @@ const styles = StyleSheet.create({
   },
   seeProfileText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 12.5, color: colors.ink },
   tiles: { gap: 14 },
+  desktopTiles: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch' },
   tile: {
     borderRadius: 20,
     overflow: 'hidden',

@@ -62,7 +62,7 @@ const CallRuntime: React.FC = () => {
 };
 
 const RootNavigator: React.FC = () => {
-  const { user, isHydrating, signOut, isLoading, error: authError } = useAuth();
+  const { user, isHydrating, signOut, isLoading, error: authError } = useAuth(true);
   const userId = user?.id;
   const currentProfile = useProfileStore((s) => s.currentProfile);
   const isProfileHydrated = useProfileHydrated();
@@ -89,7 +89,7 @@ const RootNavigator: React.FC = () => {
   // Keep the user out of onboarding until Supabase confirms the profile state.
   if (userId && !profileQuery.data && (profileQuery.isError || profileQuery.fetchStatus === 'paused')) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 24, gap: 12, backgroundColor: colors.paper }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 12, backgroundColor: colors.paper }}>
         <Text style={{ fontFamily: 'Nunito_900Black', fontSize: 22, color: colors.ink }}>Couldn't load your profile</Text>
         <Text style={{ fontFamily: 'Nunito_600SemiBold', color: colors.muted }}>
           {profileQuery.error?.message || 'Check your internet connection and try again.'}

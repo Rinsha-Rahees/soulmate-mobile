@@ -1,8 +1,11 @@
 // Supabase Client Configuration
 // Initialize Supabase client with environment variables
 
+import 'react-native-url-polyfill/auto';
+import '@/services/secureRandom';
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 // Configuration - set EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY in .env
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://your-project.supabase.co';
@@ -18,7 +21,8 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     storage: AsyncStorage,
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: false,
+    flowType: 'pkce',
+    detectSessionInUrl: Platform.OS === 'web',
   },
   realtime: {
     params: {

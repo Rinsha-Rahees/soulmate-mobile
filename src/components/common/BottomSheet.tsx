@@ -4,6 +4,7 @@
 import React from 'react';
 import { Modal, View, TouchableWithoutFeedback, StyleSheet, ScrollView } from 'react-native';
 import { colors } from '@/theme';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 
 interface BottomSheetProps {
   visible: boolean;
@@ -21,15 +22,16 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   maxHeightPct = 0.82,
 }) => {
   const Content = scroll ? ScrollView : View;
+  const { isDesktop, isTablet } = useResponsiveLayout();
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.root}>
+      <View style={[styles.root, isDesktop && styles.desktopRoot]}>
         <TouchableWithoutFeedback onPress={onClose}>
           <View style={styles.backdrop} />
         </TouchableWithoutFeedback>
-        <View style={[styles.sheet, { maxHeight: `${maxHeightPct * 100}%` }]}>
-          <View style={styles.handle} />
+        <View style={[styles.sheet, (isDesktop || isTablet) && styles.wideSheet, isDesktop && styles.desktopSheet, { maxHeight: `${maxHeightPct * 100}%` }]}>
+          {!isDesktop && <View style={styles.handle} />}
           <Content
             style={scroll ? { flexGrow: 0 } : undefined}
             contentContainerStyle={scroll ? styles.scrollContent : undefined}
@@ -47,6 +49,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
+  desktopRoot: { alignItems: 'center', justifyContent: 'center', padding: 24 },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: colors.overlay,
@@ -60,6 +63,8 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 20,
   },
+  wideSheet: { width: '100%', maxWidth: 580, alignSelf: 'center' },
+  desktopSheet: { borderRadius: 22, borderWidth: 1.5, paddingTop: 24 },
   handle: {
     width: 44,
     height: 5,

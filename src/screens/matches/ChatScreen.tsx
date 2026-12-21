@@ -33,6 +33,8 @@ import { Message } from '@/types';
 import { useCallStore } from '@/store/callStore';
 import { startCall } from '@/services/callEngine';
 import { FEATURES } from '@/config/features';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
+import { MatchesList, MatchChatParams } from './MatchesScreen';
 
 type ChatRouteParams = {
   Chat: {
@@ -77,9 +79,18 @@ function formatBubbleTime(iso: string): string {
 }
 
 export const ChatScreen: React.FC = () => {
+  const { isDesktop, contentWidth } = useResponsiveLayout();
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<ChatRouteParams, 'Chat'>>();
   const { conversationId, matchId, otherUserId, otherName, otherPhotoUrl } = route.params;
+  const conversationListWidth = Math.min(350, Math.max(260, Math.floor(contentWidth * 0.35)));
+  const goBack = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate('MatchesList');
+  };
+  const openOtherConversation = (params: MatchChatParams) => {
+    if (params.conversationId !== conversationId) navigation.replace('Chat', params);
+  };
 
   const currentUserId = useAuthStore((s) => s.session?.user?.id);
   const { messages, isLoading, sendMessage } = useChatMessages({
@@ -152,7 +163,10 @@ export const ChatScreen: React.FC = () => {
 
   const handleSafetySheetClose = useCallback(() => {
     setSafetySheetOpen(false);
-    if (didBlockRef.current) navigation.goBack();
+    if (didBlockRef.current) {
+      if (navigation.canGoBack()) navigation.goBack();
+      else navigation.navigate('MatchesList');
+    }
   }, [navigation]);
 
   const renderMessage = ({ item }: { item: Message }) => {
@@ -168,13 +182,19 @@ export const ChatScreen: React.FC = () => {
   };
 
   return (
+    <View style={[styles.root, isDesktop && styles.desktopLayout]}>
+      {isDesktop && (
+        <View style={[styles.conversationList, { width: conversationListWidth }]}>
+          <MatchesList onOpenChat={openOtherConversation} selectedConversationId={conversationId} />
+        </View>
+      )}
     <KeyboardAvoidingView
       style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={styles.backBtn}>
+      <View style={[styles.header, isDesktop && styles.desktopHeader]}>
+        <TouchableOpacity onPress={goBack} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={styles.backBtn} accessibilityLabel="Back to matches">
           <BackIcon />
         </TouchableOpacity>
         <View style={styles.headerAvatar}>
@@ -211,7 +231,7 @@ export const ChatScreen: React.FC = () => {
           data={messages}
           keyExtractor={(m) => m.id}
           renderItem={renderMessage}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, isDesktop && styles.desktopMessages]}
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
           ListHeaderComponent={
             messages.length === 0 ? (
@@ -234,7 +254,7 @@ export const ChatScreen: React.FC = () => {
         />
       )}
 
-      <View style={styles.inputBar}>
+      <View style={[styles.inputBar, isDesktop && styles.desktopInputBar]}>
         <TextInput
           style={styles.input}
           placeholder="Type a message"
@@ -243,11 +263,19 @@ export const ChatScreen: React.FC = () => {
           onChangeText={handleChangeDraft}
           multiline
           maxLength={1000}
+          onKeyPress={isDesktop ? (event) => {
+            const key = event.nativeEvent as typeof event.nativeEvent & { shiftKey?: boolean };
+            if (key.key === 'Enter' && !key.shiftKey) {
+              event.preventDefault();
+              handleSend();
+            }
+          } : undefined}
         />
         <TouchableOpacity
           style={[styles.sendBtn, !draft.trim() && styles.sendBtnDisabled]}
           onPress={handleSend}
           disabled={!draft.trim()}
+          accessibilityLabel="Send message"
           activeOpacity={0.85}
         >
           <SendIcon />
@@ -262,11 +290,17 @@ export const ChatScreen: React.FC = () => {
         onReport={handleReportReason}
       />
     </KeyboardAvoidingView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
+  desktopLayout: { flexDirection: 'row' },
+  conversationList: { borderRightWidth: 1, borderRightColor: colors.line },
+  desktopHeader: { paddingHorizontal: 24, paddingVertical: 17, backgroundColor: colors.white },
+  desktopMessages: { paddingHorizontal: 28, paddingTop: 24, paddingBottom: 18 },
+  desktopInputBar: { paddingHorizontal: 24, paddingVertical: 18, backgroundColor: colors.white },
   centerFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: {
     flexDirection: 'row',

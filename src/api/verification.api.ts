@@ -9,6 +9,7 @@
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system';
 import { decode } from 'base64-arraybuffer';
+import { Platform } from 'react-native';
 import { supabase } from './supabase';
 import { ApiResponse } from '@/types';
 
@@ -19,15 +20,17 @@ export async function uploadVerificationSelfie(userId: string, localUri: string)
     { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG }
   );
 
-  const base64 = await FileSystem.readAsStringAsync(manipulated.uri, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
+  const body = Platform.OS === 'web'
+    ? await (await fetch(manipulated.uri)).blob()
+    : decode(await FileSystem.readAsStringAsync(manipulated.uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    }));
 
   const path = `${userId}/${Date.now()}.jpg`;
 
   const { error } = await supabase.storage
     .from('verification-selfies')
-    .upload(path, decode(base64), { contentType: 'image/jpeg', upsert: true });
+    .upload(path, body, { contentType: 'image/jpeg', upsert: true });
 
   if (error) throw error;
 }

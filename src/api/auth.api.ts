@@ -11,6 +11,8 @@
 // and configure a real Twilio Messaging Service SID in the Supabase dashboard.
 
 import { supabase } from './supabase';
+import { Platform } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import type { ApiResponse, User, AuthSession } from '@/types';
 
 const toUser = (u: { id: string; phone?: string | null; email?: string | null; created_at?: string }): User => ({
@@ -20,8 +22,8 @@ const toUser = (u: { id: string; phone?: string | null; email?: string | null; c
   created_at: u.created_at || new Date().toISOString(),
 });
 
-const toAuthSession = (
-  user: { id: string; phone?: string | null; created_at?: string },
+export const toAuthSession = (
+  user: { id: string; phone?: string | null; email?: string | null; created_at?: string },
   session: {
     access_token: string;
     refresh_token?: string | null;
@@ -109,6 +111,51 @@ export const verifyEmailOTP = async (email: string, otp: string): Promise<ApiRes
   }
 };
 
+/** Both clients use the same Supabase Google provider and PKCE session exchange. */
+export const signInWithGoogle = async (): Promise<ApiResponse<AuthSession | null>> => {
+  try {
+    const isWeb = Platform.OS === 'web';
+    const redirectTo = isWeb ? `${window.location.origin}/auth/callback` : 'soulmate://auth/callback';
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        skipBrowserRedirect: !isWeb,
+        queryParams: { prompt: 'select_account' },
+      },
+    });
+    if (error || !data.url) throw new Error(error?.message || 'Could not start Google sign-in');
+
+    // On web Supabase redirects the browser and exchanges the code when the
+    // app loads again. Native uses the OS authentication browser.
+    if (isWeb) return { data: null, error: null, success: true };
+
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    if (result.type !== 'success') {
+      return { data: null, error: null, success: true };
+    }
+
+    const callbackUrl = new URL(result.url);
+    if (!result.url.startsWith(redirectTo + '?') && !result.url.startsWith(redirectTo + '#')) {
+      throw new Error('Unexpected sign-in callback');
+    }
+    const params = callbackUrl.searchParams;
+    const code = params.get('code');
+    if (!code) throw new Error(params.get('error_description') || 'Google sign-in was not completed');
+
+    const { data: sessionData, error: sessionError } = await supabase.auth.exchangeCodeForSession(
+      code,
+      data.flowId ? { flowId: data.flowId } : undefined
+    );
+    if (sessionError || !sessionData.session || !sessionData.user) {
+      throw new Error(sessionError?.message || 'Could not restore your Google session');
+    }
+    return { data: toAuthSession(sessionData.user, sessionData.session), error: null, success: true };
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : 'Google sign-in failed', success: false };
+  }
+};
+
 /** Get current session (used to restore state on app launch) */
 export const getSession = async (): Promise<ApiResponse<AuthSession | null>> => {
   try {
@@ -160,6 +207,7 @@ export const authApi = {
   // sendOTP, verifyOTP, // phone-OTP — commented out for testing, see note above
   sendEmailOTP,
   verifyEmailOTP,
+  signInWithGoogle,
   getSession,
   refreshToken,
   signOut,

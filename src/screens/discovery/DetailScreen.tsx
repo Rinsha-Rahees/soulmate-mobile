@@ -19,6 +19,7 @@ import { MatchCelebration } from '@/components/discovery/MatchCelebration';
 import { BlockReportSheet } from '@/components/safety/BlockReportSheet';
 import { cmToFt } from '@/data/referenceData';
 import { UserProfile, ComplimentHighlightType } from '@/types';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 
 type DetailRouteParams = { ProfileDetail: { profile: UserProfile } };
 
@@ -31,6 +32,8 @@ interface DetailScreenProps {
 }
 
 export const DetailScreen: React.FC<DetailScreenProps> = ({ profile: profileProp, preview = false, onBack }) => {
+  const { isDesktop, isTablet, contentWidth, width } = useResponsiveLayout();
+  const splitProfile = isDesktop && (preview ? width : contentWidth) >= 780;
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<DetailRouteParams, 'ProfileDetail'>>();
   const profile = (profileProp ?? route.params?.profile) as UserProfile;
@@ -154,8 +157,9 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ profile: profileProp
           <Text style={styles.errorBannerText}>{swipeError} Tap to dismiss.</Text>
         </TouchableOpacity>
       )}
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.hero}>
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, (isDesktop || isTablet) && styles.wideContent, splitProfile && styles.desktopContent]} showsVerticalScrollIndicator={false}>
+        <View style={splitProfile ? styles.desktopColumns : undefined}>
+        <View style={[styles.hero, (isDesktop || isTablet) && styles.wideHero, splitProfile && styles.desktopHero]}>
           <Image source={{ uri: heroPhoto }} style={StyleSheet.absoluteFill} contentFit="cover" />
           <LinearGradient colors={['rgba(16,15,9,.86)', 'rgba(16,15,9,0)']} start={{ x: 0, y: 1 }} end={{ x: 0, y: 0.46 }} style={StyleSheet.absoluteFill} />
           <TouchableOpacity style={styles.backBtn} onPress={() => (onBack ? onBack() : navigation.goBack())} activeOpacity={0.85}>
@@ -176,6 +180,7 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ profile: profileProp
           </View>
         </View>
 
+        <View style={splitProfile ? styles.desktopDetails : undefined}>
         <View style={styles.badgeRow}>
           <View style={styles.beliefBadge}>
             <Text style={styles.beliefText}>{profile.belief}</Text>
@@ -248,12 +253,14 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ profile: profileProp
           </View>
         )}
 
-        <View style={{ height: 96 }} />
+        <View style={{ height: preview ? 18 : 96 }} />
+        </View>
+        </View>
       </ScrollView>
 
       {!preview && (
         <>
-      <View style={styles.floatingBar}>
+      <View style={[styles.floatingBar, isDesktop && styles.desktopFloatingBar]}>
         <TouchableOpacity style={styles.passBtn} onPress={handleDetailPass} activeOpacity={0.85}>
           <Svg width={23} height={23} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={2.8} strokeLinecap="round">
             <Polyline points="6 6 18 18" />
@@ -300,6 +307,12 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { paddingBottom: 8 },
   hero: { height: 400, position: 'relative', backgroundColor: '#DCD6C6' },
+  wideContent: { alignSelf: 'center', width: '100%', maxWidth: 680, paddingTop: 24, paddingHorizontal: 20 },
+  desktopContent: { maxWidth: 1120, paddingHorizontal: 30 },
+  desktopColumns: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
+  wideHero: { borderRadius: 24, overflow: 'hidden', height: 460 },
+  desktopHero: { width: '43%', maxWidth: 460, height: 550 },
+  desktopDetails: { flex: 1, minWidth: 0, backgroundColor: colors.white, borderRadius: 24, borderWidth: 1, borderColor: colors.line, paddingBottom: 16 },
   backBtn: {
     position: 'absolute', top: 12, left: 16,
     width: 38, height: 38, borderRadius: 19,
@@ -347,6 +360,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14,
     backgroundColor: colors.paper,
   },
+  desktopFloatingBar: { borderTopWidth: 1, borderTopColor: colors.line, paddingVertical: 10 },
   passBtn: {
     width: 56, height: 56, borderRadius: 28,
     borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.white,

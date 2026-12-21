@@ -6,7 +6,7 @@
 // already sent back out.
 import { ApiResponse, LikeReceived } from '@/types';
 import { supabase } from './supabase';
-import { calcAge } from './profiles.api';
+import { getProfilePhotoUrls } from '@/services/profilePhotoUrls';
 
 export const getLikesReceived = async (userId: string): Promise<ApiResponse<LikeReceived[]>> => {
   try {
@@ -32,26 +32,29 @@ export const getLikesReceived = async (userId: string): Promise<ApiResponse<Like
 
     const swiperIds = pending.map((r) => r.swiper_id);
     const { data: profiles, error: profilesError } = await supabase
-      .from('profiles')
-      .select('user_id, name, dob, belief, verified, profile_photos(path, position)')
+      .from('discoverable_profiles')
+      .select('user_id, name, age, belief, verified, profile_photos')
       .in('user_id', swiperIds);
 
     if (profilesError) return { data: null, error: profilesError.message, success: false };
     const byUserId = new Map((profiles || []).map((p: any) => [p.user_id, p]));
+    const mainPhotos = new Map((profiles || []).map((p: any) => [
+      p.user_id,
+      (p.profile_photos || []).sort((a: any, b: any) => a.position - b.position)[0]?.path as string | undefined,
+    ]));
+    const photoUrls = await getProfilePhotoUrls([...mainPhotos.values()].filter((path): path is string => !!path));
 
     const likes: LikeReceived[] = pending
       .map((r) => {
         const p = byUserId.get(r.swiper_id);
         if (!p) return null;
-        const mainPhoto = (p.profile_photos || []).sort((a: any, b: any) => a.position - b.position)[0];
-        const photoUrl = mainPhoto
-          ? supabase.storage.from('profile-photos').getPublicUrl(mainPhoto.path).data.publicUrl
-          : null;
+        const mainPhoto = mainPhotos.get(r.swiper_id);
+        const photoUrl = mainPhoto ? photoUrls.get(mainPhoto) || null : null;
         return {
           swipeId: r.id,
           userId: r.swiper_id,
           name: p.name,
-          age: calcAge(p.dob),
+          age: p.age,
           belief: p.belief,
           photoUrl,
           verified: p.verified,
