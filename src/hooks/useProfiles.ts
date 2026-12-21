@@ -1,23 +1,36 @@
+import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { UserProfile, DiscoveryFilters } from '@/types';
 import { getProfile, getCurrentProfile, updateProfile, getDiscoveryProfiles } from '@/api/profiles.api';
 import { useProfileStore } from '@/store/profileStore';
+import { useAuthStore } from '@/store/authStore';
 
 /** Fetch the signed-in user's own profile, refreshing profileStore's cache. */
-export const useCurrentProfile = (enabled: boolean = true) => {
+export const useCurrentProfile = (userId: string | undefined) => {
   const setCurrentProfile = useProfileStore((state) => state.setCurrentProfile);
 
-  return useQuery({
-    queryKey: ['currentProfile'],
+  const query = useQuery({
+    queryKey: ['currentProfile', userId],
     queryFn: async () => {
-      const result = await getCurrentProfile();
-      if (result.success && result.data) setCurrentProfile(result.data);
-      return result;
+      if (!userId) throw new Error('Not authenticated');
+      const result = await getCurrentProfile(userId);
+      if (!result.success) throw new Error(result.error || 'Could not load your profile');
+      return result.data;
     },
-    enabled,
-    staleTime: 5 * 60 * 1000,
+    enabled: !!userId,
+    staleTime: 0,
     retry: 2,
   });
+
+  // Sync both cached and newly fetched results. A query that resolves after
+  // sign-out must never replace the next account's profile.
+  useEffect(() => {
+    if (userId && query.data !== undefined && useAuthStore.getState().session?.user?.id === userId) {
+      setCurrentProfile(query.data);
+    }
+  }, [query.data, userId, setCurrentProfile]);
+
+  return query;
 };
 
 /** Fetch a specific user's profile (Detail screen) */

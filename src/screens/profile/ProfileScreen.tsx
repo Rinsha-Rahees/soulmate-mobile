@@ -15,7 +15,6 @@ import { colors, radius } from '@/theme';
 import { Button } from '@/components/common/Button';
 import { useProfileStore } from '@/store/profileStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
-import { useUIStore } from '@/store/uiStore';
 import { useAuth } from '@/hooks/useAuth';
 import { cmToFt } from '@/data/referenceData';
 import { UserProfile, OnboardingDraft } from '@/types';
@@ -131,7 +130,6 @@ const PhotoViewer: React.FC<{ photos: { url: string; path: string }[]; startInde
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const profile = useProfileStore((s) => s.currentProfile);
-  const clearProfile = useProfileStore((s) => s.clearProfile);
   const startEditing = useOnboardingStore((s) => s.startEditing);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   // Fixed pixel sizes (3 per row inside the 20px side padding) — percentage + aspect-ratio
@@ -142,9 +140,6 @@ export const ProfileScreen: React.FC = () => {
 
   const handleSignOut = async () => {
     await signOut();
-    clearProfile();
-    useUIStore.setState({ swipedUserIds: {} }); // swipes hidden this session belong to the account that's leaving
-    useOnboardingStore.getState().reset(); // don't leave this account's draft for the next sign-in
   };
 
   const handleEdit = useCallback(() => {

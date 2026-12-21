@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { ApiResponse, OnboardingDraft, UserProfile } from '@/types';
-import { getProfile } from './profiles.api';
+import { getCurrentProfile, getProfile } from './profiles.api';
 
 /**
  * submitProfile — writes the completed onboarding draft as a `profiles` row.
@@ -53,6 +53,13 @@ export async function submitProfile(
       : await supabase.from('profiles').insert(row).select().single();
 
     if (profileError) {
+      // A returning account may already have a profile if an older app sent
+      // the user through onboarding, or the first save completed before a retry.
+      // Restore the existing profile without changing its saved details.
+      if (!isEditing && profileError.code === '23505') {
+        const existing = await getCurrentProfile(userId);
+        if (existing.success && existing.data) return { data: existing.data, error: null, success: true };
+      }
       return { data: null, error: profileError.message, success: false };
     }
 

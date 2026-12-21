@@ -7,12 +7,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OnboardingDraft } from '@/types';
 
 interface OnboardingStore extends OnboardingDraft {
+  ownerUserId: string | null;
   /** Storage paths already saved to the profile when editing began. Photos not in this list were uploaded during this session and are safe to delete if dropped. */
   savedPhotoPaths: string[];
   set: <K extends keyof OnboardingDraft>(key: K, value: OnboardingDraft[K]) => void;
   toggle: (key: keyof OnboardingDraft, value: string, max?: number) => void;
   goNext: () => void;
   goBack: () => void;
+  resumeForUser: (userId: string, email: string) => void;
   startEditing: (existing: Partial<OnboardingDraft>) => void;
   reset: () => void;
 }
@@ -68,6 +70,7 @@ export const useOnboardingStore = create<OnboardingStore>()(
   persist(
     (set, get) => ({
       ...initialDraft,
+      ownerUserId: null,
       savedPhotoPaths: [],
 
       set: (key, value) => set({ [key]: value } as Partial<OnboardingDraft>),
@@ -93,10 +96,22 @@ export const useOnboardingStore = create<OnboardingStore>()(
         set({ step: Math.max(floor, step - 1) });
       },
 
+      resumeForUser: (userId, email) =>
+        set((state) => {
+          // Older drafts predate ownerUserId. A saved, signed-in draft with the
+          // same email can still be resumed after upgrading the app.
+          const legacyDraft = !state.ownerUserId && state.step > 0 && !state.editing &&
+            !!email && state.email.toLowerCase() === email.toLowerCase();
+          const sameUser = !state.editing && (state.ownerUserId === userId || legacyDraft);
+          return sameUser
+            ? { ownerUserId: userId, email, step: Math.max(state.step, 1), otp: '', otpSent: false }
+            : { ...initialDraft, ownerUserId: userId, email, step: 1, savedPhotoPaths: [] };
+        }),
+
       startEditing: (existing) =>
         set({ ...existing, editing: true, step: 1, savedPhotoPaths: (existing.photos || []).map((p) => p.path) }),
 
-      reset: () => set({ ...initialDraft, savedPhotoPaths: [] }),
+      reset: () => set({ ...initialDraft, ownerUserId: null, savedPhotoPaths: [] }),
     }),
     {
       name: 'onboarding-draft',

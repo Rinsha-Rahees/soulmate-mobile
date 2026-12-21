@@ -8,7 +8,11 @@
 // is the active stand-in, same reasoning as auth.api.ts.
 
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/authStore';
+import { useProfileStore } from '@/store/profileStore';
+import { useOnboardingStore } from '@/store/onboardingStore';
+import { useUIStore } from '@/store/uiStore';
 import * as authApi from '@/api/auth.api';
 import { supabase } from '@/api/supabase';
 import type { AuthSession, User } from '@/types';
@@ -31,6 +35,7 @@ interface UseAuthReturn {
 }
 
 export const useAuth = (): UseAuthReturn => {
+  const queryClient = useQueryClient();
   const [, setIsOtpSent] = useState(false);
   // const [otpPhone, setOtpPhone] = useState(''); // phone-OTP — commented out for testing
   const [otpEmail, setOtpEmail] = useState('');
@@ -72,14 +77,22 @@ export const useAuth = (): UseAuthReturn => {
     }
   }, [setSession, clearAuth]);
 
+  const clearLocalAccount = useCallback(() => {
+    clearAuth();
+    useProfileStore.getState().clearProfile();
+    useOnboardingStore.getState().reset();
+    useUIStore.setState({ swipedUserIds: {}, matchCelebrationFor: null, isFilterSheetOpen: false, isComplimentSheetOpen: false });
+    queryClient.clear();
+  }, [clearAuth, queryClient]);
+
   // If Supabase ends the session (sign-out elsewhere, refresh token rejected),
   // mirror that in the app instead of staying "signed in" on a dead session.
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT' && useAuthStore.getState().session) clearAuth();
+      if (event === 'SIGNED_OUT' && useAuthStore.getState().session) clearLocalAccount();
     });
     return () => data.subscription.unsubscribe();
-  }, [clearAuth]);
+  }, [clearLocalAccount]);
 
   /**
    * TESTING: sends an email OTP (phone-OTP body commented out below).
@@ -249,7 +262,7 @@ export const useAuth = (): UseAuthReturn => {
         return false;
       }
 
-      clearAuth();
+      if (useAuthStore.getState().session) clearLocalAccount();
       setIsOtpSent(false);
       setOtpEmail('');
       setIsLoading(false);
@@ -261,7 +274,7 @@ export const useAuth = (): UseAuthReturn => {
       setIsLoading(false);
       return false;
     }
-  }, [setIsLoading, setError, clearAuth]);
+  }, [setIsLoading, setError, clearLocalAccount]);
 
   /**
    * Clear error message

@@ -6,8 +6,9 @@
 // and replaced with email-OTP (see auth.api.ts / Step0Account.tsx for the
 // same swap, same reasoning — no Twilio subscription needed to test).
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, ScrollView, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { ActivityIndicator, View, Text, ScrollView, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import { colors } from '@/theme';
 import { OnboardingHeader } from '@/components/onboarding/OnboardingHeader';
 import { OnboardingFooter } from '@/components/onboarding/OnboardingFooter';
@@ -32,7 +33,9 @@ const STEPS = [Step0Account, Step1Basics, Step2PlaceHeight, Step3Beliefs, Step4L
 
 export const OnboardingFlow: React.FC = () => {
   const navigation = useNavigation<any>();
+  const queryClient = useQueryClient();
   const draft = useOnboardingStore();
+  const user = useAuthStore((s) => s.session?.user);
   const setSession = useAuthStore((s) => s.setSession);
   const setCurrentProfile = useProfileStore((s) => s.setCurrentProfile);
   const resetDraft = useOnboardingStore((s) => s.reset);
@@ -40,6 +43,21 @@ export const OnboardingFlow: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [stepError, setStepError] = useState('');
   const scrollRef = useRef<ScrollView>(null);
+
+  // Authenticated new users can resume their own draft after an app restart.
+  // A signed-out user must verify their email before continuing a draft.
+  const needsDraftRestore = !!user && !draft.editing && (draft.ownerUserId !== user.id || draft.step === 0);
+  const needsAccountStep = !user && draft.step !== 0;
+
+  useEffect(() => {
+    if (user && needsDraftRestore) {
+      draft.resumeForUser(user.id, user.email || draft.email);
+    } else if (needsAccountStep) {
+      draft.set('step', 0);
+      draft.set('otp', '');
+      draft.set('otpSent', false);
+    }
+  }, [user, needsDraftRestore, needsAccountStep, draft.email, draft.resumeForUser, draft.set]);
 
   // Every step renders inside the same ScrollView, so React Native keeps the
   // previous step's scroll offset when the content swaps. Reset to the top
@@ -57,6 +75,8 @@ export const OnboardingFlow: React.FC = () => {
   const handleNext = async () => {
     setStepError('');
 
+    if (busy) return;
+
     if (draft.step === 0) {
       // Step 0's "Continue" verifies the OTP and opens a real Supabase session.
       setBusy(true);
@@ -68,12 +88,12 @@ export const OnboardingFlow: React.FC = () => {
       // TESTING: email-OTP stand-in for the phone-OTP verify call above.
       const res = await authApi.verifyEmailOTP(draft.email, draft.otp);
       setBusy(false);
-      if (!res.success || !res.data) {
+      if (!res.success || !res.data?.user) {
         setStepError(res.error || 'That code didn\'t match. Try again.');
         return;
       }
+      draft.resumeForUser(res.data.user.id, res.data.user.email || draft.email);
       setSession(res.data);
-      draft.goNext();
       return;
     }
 
@@ -90,8 +110,12 @@ export const OnboardingFlow: React.FC = () => {
         setStepError(res.error || 'Could not save your profile. Try again.');
         return;
       }
+      if (useAuthStore.getState().session?.user?.id !== userId) return;
       const wasEditing = draft.editing;
+      await queryClient.cancelQueries({ queryKey: ['currentProfile', userId] });
+      if (useAuthStore.getState().session?.user?.id !== userId) return;
       setCurrentProfile(res.data);
+      queryClient.setQueryData(['currentProfile', userId], res.data);
       resetDraft();
       if (wasEditing && navigation.canGoBack()) navigation.goBack();
       return;
@@ -111,12 +135,26 @@ export const OnboardingFlow: React.FC = () => {
     draft.goNext();
   };
 
-  const handleBack = () => draft.goBack();
+  const handleBack = async () => {
+    if (busy) return;
+    if (user && !draft.editing && draft.step === 1) {
+      setBusy(true);
+      const res = await authApi.signOut();
+      setBusy(false);
+      if (!res.success) setStepError(res.error || 'Could not sign out. Try again.');
+      return;
+    }
+    draft.goBack();
+  };
 
   const nextLabel = draft.step === 6 ? (draft.editing ? 'Save changes' : 'Start meeting people') : 'Continue';
   const skipLabel = draft.editing ? 'Done' : 'Skip';
   const showBack = !(draft.editing && draft.step <= 1);
   const showSkip = draft.step !== 0;
+
+  if (needsDraftRestore || needsAccountStep) {
+    return <View style={[styles.root, { justifyContent: 'center' }]}><ActivityIndicator color={colors.green} /></View>;
+  }
 
   return (
     <View style={styles.root}>

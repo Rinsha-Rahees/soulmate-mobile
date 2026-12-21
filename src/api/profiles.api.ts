@@ -87,12 +87,22 @@ export const getProfile = async (userId: string): Promise<ApiResponse<UserProfil
   }
 };
 
-/** Get the signed-in user's own profile */
-export const getCurrentProfile = async (): Promise<ApiResponse<UserProfile>> => {
+/** Get the signed-in user's own profile. A successful null means onboarding has not been completed. */
+export const getCurrentProfile = async (expectedUserId?: string): Promise<ApiResponse<UserProfile | null>> => {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return { data: null, error: 'Not authenticated', success: false };
-    return getProfile(user.id);
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user || (expectedUserId && user.id !== expectedUserId)) {
+      return { data: null, error: authError?.message || 'Not authenticated', success: false };
+    }
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .select(SELECT_WITH_RELATIONS)
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (error) return { data: null, error: error.message, success: false };
+    return { data: data ? mapRow(data) : null, error: null, success: true };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : 'Unknown error', success: false };
   }
